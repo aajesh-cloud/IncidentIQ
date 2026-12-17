@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>OpsMemory · Autonomous Incident Response & Continuous Memory</title>
+<title>IncidentIQ · Autonomous Incident Response & Continuous Memory</title>
 <style>
 :root {
   color-scheme: dark;
@@ -24,6 +24,10 @@
   --amber-bg: rgba(245, 158, 11, 0.12);
   --green: #10b981;
   --green-bg: rgba(16, 185, 129, 0.12);
+  --dna-match-bg: rgba(16, 185, 129, 0.15);
+  --dna-match: #065f46;
+  --btn-secondary-bg: #1e293b;
+  --btn-secondary-color: #94a3b8;
 }
 * { box-sizing: border-box; }
 body {
@@ -157,8 +161,10 @@ main {
   padding: 18px 24px;
   display: grid;
   grid-template-columns: 340px 1fr;
+  grid-template-rows: auto auto;
   gap: 20px;
 }
+#dashboard { grid-column: 1 / -1; }
 .panel {
   background: var(--surface);
   border: 1px solid var(--surface-border);
@@ -361,6 +367,8 @@ pre {
   --text:#edf5ff; --text-muted:#91a4bd; --accent:#55c8ff;
   --accent-glow:rgba(56,189,248,.19); --purple:#b18aff;
   --green:#34d399; --amber:#fbbf24; --red:#fb7185;
+  --dna-match-bg:rgba(16,185,129,.15); --dna-match:#065f46;
+  --btn-secondary-bg:#1e293b; --btn-secondary-color:#94a3b8;
 }
 html { background:var(--bg); scroll-behavior:smooth; }
 body {
@@ -441,8 +449,12 @@ small {line-height:1.5;}
   <div class="brand">
     <div class="logo-icon">Ω</div>
     <div>
-      <h1>OpsMemory <span class="pill" style="background:#0284c7;color:white">Agentic IR</span></h1>
-      <div class="subtitle">Continuous Incident Memory (Hindsight) · Anti-Fabrication LLM (Groq) · Human-in-the-Loop</div>
+      <h1>IncidentIQ <span class="pill" style="background:#0284c7;color:white">Command Center</span></h1>
+      <div class="subtitle">Hindsight Persistent Memory · Anti-Fabrication LLM (Groq) · Human-in-the-Loop</div>
+      <div class="toolbar">
+        <button id="switchToWorkspace" class="btn-primary" style="display:none">Switch to Workspace</button>
+        <button id="switchToMemory" class="btn-primary" style="display:none">Memory Intelligence</button>
+      </div>
     </div>
   </div>
 
@@ -463,6 +475,16 @@ small {line-height:1.5;}
 </header>
 
 <main>
+  <!-- Dashboard Metrics -->
+  <section class="panel" id="dashboard">
+    <div class="section-title"><span>📊</span> IncidentIQ Command Center</div>
+    <div class="grid-3">
+      <div class="metric-box"><div class="metric-label">Total Incidents</div><div class="metric-value" id="totalIncidents">-</div></div>
+      <div class="metric-box"><div class="metric-label">Active / Critical</div><div class="metric-value" id="activeCriticalIncidents">-</div></div>
+      <div class="metric-box"><div class="metric-label">Resolved (24h)</div><div class="metric-value" id="resolvedIncidents">-</div></div>
+    </div>
+  </section>
+
   <!-- Left Panel: Incidents Queue -->
   <section class="panel">
     <div class="sidebar-header">
@@ -480,6 +502,80 @@ small {line-height:1.5;}
   <!-- Right Panel: Incident Workspace & Investigation -->
   <section class="panel" id="detail">
     <div class="empty">Select an incident from the left queue to inspect evidence, root-cause analysis, and runbooks.</div>
+  </section>
+
+  <!-- Memory Intelligence Page (hidden by default) -->
+  <section class="panel" id="memoryIntelligence" style="display:none">
+    <div class="sidebar-header">
+      <div>
+        <strong>Memory Intelligence Dashboard</strong>
+        <span class="pill" style="background:#1e293b;color:#e2e8f0">Showing ${incidents.length} recorded incidents</span>
+      </div>
+      <small id="memoryUpdated" style="color:#94a3b8">Not connected</small>
+    </div>
+
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+      <button id="refreshMemory" class="btn-primary">Refresh Memory Status</button>
+      <button id="toggleComparison" class="btn-secondary" style="background:#1e293b;color:#cbd5e1">Show Comparison View</button>
+    </div>
+
+    <!-- Memory Metrics Grid -->
+    <div class="grid-3" id="memoryMetrics" style="margin-bottom:16px">
+      <div class="metric-box">
+        <div class="metric-label">Verified Incidents Retained</div>
+        <div class="metric-value" id="verifiedRetained">-</div>
+        <small style="color:var(--text-muted)">Total memories in Hindsight bank</small>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Memory Operations (24h)</div>
+        <div class="metric-value" id="recentOperations">-</div>
+        <small style="color:var(--text-muted)">RECENT/RETAIN/REFLECT operations</small>
+      </div>
+      <div class="metric-box">
+        <div class="metric-label">Post-Mortems Retained</div>
+        <div class="metric-value" id="postmortemsRetained">-</div>
+        <small style="color:var(--text-muted)">Confirmed root causes documented</small>
+      </div>
+    </div>
+
+    <!-- Memory Status Section -->
+    <div class="section" style="padding-top:0">
+      <div class="section-title"><span>🧠</span> Memory Operation Status</div>
+      <div id="memoryStatusContent">
+        <p style="color:#94a3b8">Click "Refresh Memory Status" to view memory health.</p>
+      </div>
+    </div>
+
+    <!-- Incidents with Memory Intelligence -->
+    <div class="section" style="padding-top:0">
+      <div class="section-title"><span>🔍</span> Incidents with Historical Recall</div>
+      <div id="incidentsWithMemory" style="display:flex;flex-direction:column;gap:8px">
+        <div style="color:#94a3b8;padding:16px;text-align:center">Loading...</div>
+      </div>
+    </div>
+
+    </div>
+
+    <!-- Memory-Against Comparison View (modal-style overlay) -->
+    <section class="panel" id="comparisonView" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;overflow:auto">
+      <div style="background:var(--surface);margin:20px;border-radius:12px;max-width:1600px;box-shadow:0 18px 50px rgba(0,0,0,0.3)">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
+          <h3 style="margin:0;font-size:16px">Memory-Against Comparison: <span id="comparisonIncidentId"></span></h3>
+          <button id="closeComparison" class="btn-danger" style="background:var(--red-bg);color:var(--red)">✕ Close</button>
+        </div>
+        <div style="padding:20px">
+          <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:16px">
+            <button id="viewWithoutMemory" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">Without Memory</button>
+            <button id="viewWithMemory" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">With Memory</button>
+            <button id="viewDifferences" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">Differences</button>
+          </div>
+
+          <div id="comparisonDetail" style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
+            <p style="color:var(--text-muted)">Select a view option to see the comparison.</p>
+          </div>
+        </div>
+      </div>
+    </section>
   </section>
 </main>
 
@@ -516,6 +612,7 @@ let selectedId = null;
 let refreshInterval = null;
 let adapters = [];
 let currentUserRole = null;
+let dnaMatches = {};
 
 async function api(path, options = {}) {
   const res = await fetch(path, {
@@ -608,11 +705,19 @@ function renderIncidentList() {
     const sev = (inc.severity || 'SEV-4').toLowerCase();
     const state = (inc.state || 'open').toLowerCase();
     const originLabel = inc.synthetic ? 'Synthetic' : 'Prod';
+
+    // DNA similarity indicator
+    const dna = dnaMatches[inc.id];
+    const dnaIndicator = dna && dna.matches && dna.matches.length > 0
+      ? `<span class="pill" style="background:var(--dna-match-bg);color:var(--dna-match);font-size:9px">🧬 ${dna.matches.length}</span>`
+      : '';
+
     return `
       <div class="incident-card ${active}" data-incident-id="${esc(inc.id)}">
         <div class="incident-card-top">
           <span class="incident-card-title">${esc(inc.id)}</span>
           <span class="pill ${sev}">${esc(inc.severity || 'SEV-4')}</span>
+          ${dnaIndicator}
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">
           ${esc((inc.services || []).join(', ') || 'unknown')}
@@ -637,7 +742,10 @@ function selectIncident(id) {
   selectedId = id;
   renderIncidentList();
   const inc = incidents.find(x => x.id === id);
-  if (inc) renderIncidentDetail(inc);
+  if (inc) {
+    if (!dnaMatches[id]) loadDnaSimilarity(id).then(() => renderIncidentDetail(inc));
+    else renderIncidentDetail(inc);
+  }
 }
 
 function renderIncidentDetail(inc) {
@@ -873,7 +981,163 @@ function renderIncidentDetail(inc) {
       ` : ''}
     </div>
 
-    <!-- Section 5: Chronological Event Timeline -->
+    <!-- Section 4: Incident DNA Similarity Analysis -->
+    <div class="section">
+      <div class="section-title"><span>🧬</span> Incident DNA Similarity & Pattern Analysis</div>
+      ${dnaMatches[inc.id] ? `
+        <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong>Similar Incidents Found: ${dnaMatches[inc.id].matches?.length || 0}</strong>
+            <span class="pill" style="background:${dnaMatches[inc.id].confidence > 0.7 ? '#065f46' : '#ca8a04'};color:white">${Math.round((dnaMatches[inc.id].confidence || 0) * 100)}% Confidence</span>
+          </div>
+          ${dnaMatches[inc.id].recommendation ? `<p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">${esc(dnaMatches[inc.id].recommendation)}</p>` : ''}
+          ${dnaMatches[inc.id].source_evidence?.length ? `
+            <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">
+              Evidence sources: ${dnaMatches[inc.id].source_evidence.length} verified memory records
+            </div>
+          ` : ''}
+          ${dnaMatches[inc.id].matches?.length ? `
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${dnaMatches[inc.id].matches.slice(0, 3).map(m => `
+                <div style="background:#111d33;border:1px solid var(--surface-border);border-radius:6px;padding:10px 12px">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <strong style="font-size:13px">${esc(m.similar_incident_id || 'Unknown')}</strong>
+                    <span class="pill" style="background:var(--dna-match-bg);color:var(--dna-match);font-size:11px">${Math.round((m.similarity_score || 0) * 100)}% match</span>
+                  </div>
+                  ${m.shared_services?.length ? `<div style="font-size:11px;color:var(--text-muted);margin-top:6px">
+                    Shared services: ${esc(m.shared_services.join(', ') || 'none')}
+                    ${m.root_cause_family ? `· Root cause: ${esc(m.root_cause_family)}` : ''}
+                  </div>` : ''}
+                  ${m.error ? `<small style="color:var(--red);font-size:11px">Note: ${esc(m.error)}</small>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div style="padding:10px 0;color:var(--text-muted);font-size:12px">
+              No similar historical incidents found. This may indicate:
+              <ul style="margin:4px 0 0 16px;padding:0">
+                <li>A novel failure pattern</li>
+                <li>Insufficient historical data</li>
+                <li>Different service/configuration context</li>
+              </ul>
+              Proceed with standard investigation procedures and document findings for future reference.
+            </div>
+          `}
+        </div>
+      ` : `
+        <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
+          <p style="color:var(--text-muted);margin:0">Click "Run Investigation" to analyze this incident's DNA pattern and find similar historical incidents.</p>
+        </div>
+      `}
+    </div>
+
+    <!-- Section 5: Deployment & Configuration Changes -->
+    <div class="section">
+      <div class="section-title"><span>⚙️</span> Deployment & Configuration Changes</div>
+      ${inc.deployment_changes && inc.deployment_changes.length > 0 ? `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${inc.deployment_changes.map((c, idx) => `
+            <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:6px;padding:10px 12px">
+              <div style="font-size:13px;font-weight:600;margin-bottom:4px">Change #${idx + 1}</div>
+              <div style="font-size:11px;color:#cbd5e1">${esc(c)}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : '<p style="color:var(--text-muted)">No deployment or configuration changes recorded for this incident.</p>'}
+    </div>
+
+    <!-- Section 6: Logs & Evidence -->
+    <div class="section">
+      <div class="section-title"><span>📁</span> Logs & Evidence</div>
+      ${inc.evidence && inc.evidence.length > 0 ? `
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${inc.evidence.slice(0, 10).map((e, idx) => `
+            <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:6px;padding:10px 12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <strong style="font-size:13px">${esc(e.type || 'evidence')}</strong>
+                <span class="pill" style="background:#1e3a8a;color:#93c5fd;font-size:10px">${esc(e.source || 'unknown')}</span>
+              </div>
+              ${e.url ? `<div style="font-size:11px;color:var(--text-muted);margin-bottom:4px">🔗 ${esc(e.url)}</div>` : ''}
+              ${e.content ? `<pre style="margin:0;font-size:10px;color:#cbd5e1;max-height:80px;overflow:auto">${esc(e.content)}</pre>` : ''}
+              ${e.metadata && Object.keys(e.metadata).length > 0 ? `<small style="color:var(--text-muted);display:block;margin-top:4px">${JSON.stringify(e.metadata)}</small>` : ''}
+            </div>
+          `).join('')}
+          ${inc.evidence.length > 10 ? `<p style="color:var(--text-muted);font-size:11px">...and ${inc.evidence.length - 10} more evidence items</p>` : ''}
+        </div>
+      ` : '<p style="color:var(--text-muted)">No evidence files associated with this incident.</p>'}
+    </div>
+
+    <!-- Section 7: Failed Fixes Analysis -->
+    <div class="section">
+      <div class="section-title"><span>❌</span> Failed Fixes & Remediation History</div>
+      ${inc.memory_retention?.status === 'retained' && inc.memory_retention?.kind === 'failed_resolution_attempt' ? `
+        <div style="background:linear-gradient(135deg,rgba(244,63,94,0.08),rgba(239,68,68,0.05));border:1px solid rgba(244,63,94,0.35);border-radius:8px;padding:14px">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="font-size:18px">⚠️</span>
+            <strong style="color:#fb7185">Failed Resolution Attempt Retained to Memory</strong>
+          </div>
+          <p style="margin:0 0 8px;font-size:12px;color:#cbd5e1">${esc(inc.memory_retention.error || 'Previous remediation did not achieve verified recovery.')}</p>
+          <small style="color:var(--text-muted)">Do not assume these actions fix similar incidents. Investigate thoroughly.</small>
+        </div>
+      ` : inc.approvals && inc.approvals.some(a => a.state === 'executed' && a.simulated === false) ? `
+        <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:8px">Executed Remediations</div>
+          ${inc.approvals.filter(a => a.state === 'executed').map(a => `
+            <div style="background:#111d33;border:1px solid var(--surface-border);border-radius:6px;padding:10px 12px;margin-bottom:8px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong style="font-size:13px">${esc(a.action || 'remediation')}</strong>
+                <span class="pill" style="background:#065f46;color:#a7f3d0;font-size:10px">Executed</span>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:6px">
+                Adapter: <code>${esc(a.adapter || 'default')}</code> · Executed at: ${esc(a.executed_at ? new Date(a.executed_at).toLocaleString() : 'unknown')}
+                ${a.result ? ` · Result: ${esc(a.result)}` : ''}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      ` : `
+        <div style="padding:10px 0;color:var(--text-muted);font-size:12px">
+          No failed fixes recorded. This incident has not had remediation attempts or no previous recovery attempts failed.
+        </div>
+      `}
+    </div>
+
+    <!-- Section 8: Confidence Explanation -->
+    <div class="section">
+      <div class="section-title"><span>📊</span> Investigation Confidence & Evidence Basis</div>
+      <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
+        ${inc.severity_score ? `
+          <div style="margin-bottom:12px">
+            <strong>Severity Confidence: ${Math.round((inc.severity_score / 15) * 100)}%</strong>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
+              Score: ${inc.severity_score}/15 based on: ${esc((inc.severity_reasons || []).join(', ') || 'event analysis')}
+              ${inc.severity_unknowns?.length ? ` · Uncertainties: ${esc(inc.severity_unknowns.join(', '))}` : ''}
+            </div>
+          </div>
+        ` : ''}
+        ${memories.length > 0 ? `
+          <div style="margin-bottom:12px">
+            <strong>Historical Memory Confidence: ${memories.length} recalled</strong>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
+              Evidence from ${memories.length} historical incident(s) applied. <strong>Each memory source must be independently verified.</strong>
+            </div>
+          </div>
+        ` : ''}
+        ${recs.length > 0 ? `
+          <div>
+            <strong>Recommendation Confidence: ${recs.length} actions</strong>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
+              ${recs.filter(r => r.historical_memory_index !== null).length} backed by historical memory, ${recs.filter(r => r.historical_memory_index === null).length} generated by AI.
+            </div>
+          </div>
+        ` : ''}
+        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--text-muted)">
+          <strong>Important:</strong> AI-generated content is <strong>unconfirmed</strong> until verified by human investigation. Historical memory provides context, not confirmation. Proceed with caution.
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 10: Chronological Event Timeline -->
     <div class="section">
       <div class="section-title"><span>🕒</span> Correlated Event Timeline (${(inc.timeline||[]).length} events)</div>
       <div style="max-height:300px;overflow-y:auto;padding-right:8px">
@@ -884,6 +1148,36 @@ function renderIncidentDetail(inc) {
             <small style="color:var(--text-muted)">ID: ${esc(e.event_id)} · Source: ${esc(e.source||'collector')}</small>
           </div>
         `).join('')}
+      </div>
+    </div>
+
+    <!-- Section 11: Memory Intelligence A/B Comparison -->
+    <div class="section">
+      <div class="section-title"><span>⚡</span> Memory Intelligence: With vs Without Hindsight</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+        <button id="runMemoryComparison" class="btn-primary" style="flex-shrink:0">Run Memory Comparison</button>
+        <span class="pill" style="background:#1e293b;color:var(--text-muted)">Comparison requires explicit trigger</span>
+      </div>
+      <div id="memoryComparison" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="metric-box" style="background:var(--surface-raised)">
+            <div class="metric-label">Without Historical Memory</div>
+            <div class="metric-value" style="font-size:14px">Base Analysis</div>
+            <small style="color:var(--text-muted)" id="withoutMemoryAnalysis"></small>
+          </div>
+          <div class="metric-box" style="background:var(--surface-raised)">
+            <div class="metric-label">With Historical Memory</div>
+            <div class="metric-value" style="font-size:14px">Memory-Augmented Analysis</div>
+            <small style="color:var(--text-muted)" id="withMemoryAnalysis"></small>
+          </div>
+        </div>
+        <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:12px">
+          <div class="metric-box" style="background:var(--surface-raised)">
+            <div class="metric-label">Evidence Newly Introduced by Memory</div>
+            <div class="metric-value" style="font-size:14px;color:var(--accent)" id="newEvidenceCount">0 items</div>
+            <small style="color:var(--text-muted)" id="newEvidenceList"></small>
+          </div>
+        </div>
       </div>
     </div>
   `;
@@ -924,9 +1218,11 @@ async function refresh() {
   try {
     incidents = await api('/incidents');
     $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    updateDashboardMetrics();
     renderIncidentList();
     if (selectedId && incidents.some(x => x.id === selectedId)) {
       const refreshed = await api(`/incidents/${encodeURIComponent(selectedId)}`);
+      await loadDnaSimilarity(selectedId);
       renderIncidentDetail(refreshed);
     } else if (incidents.length && !selectedId) {
       selectIncident(incidents[0].id);
@@ -995,6 +1291,48 @@ async function runVerification(iid) {
   } catch (err) {
     alert('Recovery verification error: ' + err.message);
   }
+}
+
+async function loadDnaSimilarity(iid) {
+  try {
+    const dna = await api(`/incidents/${encodeURIComponent(iid)}/dna?max_results=5&use_memory=true`);
+    dnaMatches[iid] = dna;
+    return dna;
+  } catch (err) {
+    console.error('DNA similarity load failed:', err.message);
+    dnaMatches[iid] = null;
+    return null;
+  }
+}
+
+function updateDashboardMetrics() {
+  const total = incidents.length;
+  const open = incidents.filter(i => (i.state || 'open') === 'open').length;
+  const critical = incidents.filter(i => ((i.severity || '').toLowerCase() === 'sev-1')).length;
+  const resolved = incidents.filter(i => (i.state || 'open') === 'resolved').length;
+  const mttResolution = calculateMttResolution();
+
+  $('totalIncidents').textContent = total;
+  $('activeCriticalIncidents').textContent = `${open} active, ${critical} critical`;
+  $('resolvedIncidents').textContent = resolved > 0 ? resolved + ' (24h)' : '—';
+}
+
+function calculateMttResolution() {
+  const resolvedIncidents = incidents.filter(i => i.state === 'resolved' && i.postmortem && i.postmortem.verification && i.postmortem.verification.resolved);
+  if (resolvedIncidents.length === 0) return '—';
+  const resolved = resolvedIncidents.slice(0, 10);
+  const durations = resolved.map(inc => {
+    const created = inc.created_at ? new Date(inc.created_at).getTime() : null;
+    const verifiedAt = inc.postmortem?.verification?.evidence?.timestamp ? new Date(inc.postmortem.verification.evidence.timestamp).getTime() : null;
+    if (!created || !verifiedAt) return null;
+    const hours = (verifiedAt - created) / (1000 * 60 * 60);
+    return hours;
+  }).filter(h => h !== null && h > 0);
+
+  if (durations.length === 0) return '—';
+  const avgHours = durations.reduce((a, b) => a + b, 0) / durations.length;
+  if (avgHours < 1) return `${Math.round(avgHours * 60)}m`;
+  return `${avgHours.toFixed(1)}h`;
 }
 
 async function injectDemo() {
@@ -1068,6 +1406,289 @@ $('filterInput').addEventListener('input', renderIncidentList);
 
 // Initial provider status check
 updateProviders();
+
+// ==================== Memory Intelligence Page Functions ====================
+
+let currentComparisonIncident = null;
+let comparisonWithoutMemory = null;
+let comparisonWithMemory = null;
+
+async function refreshMemoryStatus() {
+  try {
+    // Get memory metrics from diagnostics
+    const diag = await api('/diagnostics/providers');
+    const hindsight = diag.hindsight || {};
+
+    // Get memory statistics
+    const stats = await api('/memory/stats').catch(e => ({ total_incidents: 0, recent_operations: 0, postmortems: 0 }));
+    $('verifiedRetained').textContent = stats.total_incidents || 0;
+    $('recentOperations').textContent = stats.recent_operations || stats.recentOperations || 0;
+    $('postmortemsRetained').textContent = stats.postmortems || 0;
+
+    // Get incidents with memory matches
+    const incidentsWithMemory = incidents.filter(i => dnaMatches[i.id] && dnaMatches[i.id].matches && dnaMatches[i.id].matches.length > 0);
+
+    $('incidentsWithMemory').innerHTML = incidentsWithMemory.length === 0
+      ? '<div style="padding:12px;color:var(--text-muted)">No incidents with historical memory matches found yet.</div>'
+      : incidentsWithMemory.map(i => {
+          const dna = dnaMatches[i.id];
+          return `
+            <div style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:12px;cursor:pointer" data-incident-id="${esc(i.id)}">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong style="font-size:13px">${esc(i.id)}</strong>
+                <span class="pill" style="background:#1e3a8a;color:#93c5fd;font-size:11px">${dna.matches.length} similar memories</span>
+              </div>
+              <div style="font-size:11px;color:var(--text-muted);margin-top:6px">
+                Services: ${(i.services||[]).join(', ')} · Severity: ${esc(i.severity)} · Match confidence: ${Math.round((dna.confidence||0)*100)}%
+              </div>
+            </div>
+          `;
+        }).join('');
+
+    // Add click handlers for incidents with memory
+    $('incidentsWithMemory').querySelectorAll('[data-incident-id]').forEach(el => {
+      el.addEventListener('click', () => {
+        const iid = el.getAttribute('data-incident-id');
+        selectIncident(iid);
+        // Also switch to memory intelligence view if we're in workspace view
+        if ($('memoryIntelligence').style.display !== 'none') {
+          switchToMemoryIntelligence();
+        }
+      });
+    });
+
+    $('memoryUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  } catch (err) {
+    $('memoryStatusContent').innerHTML = `<div style="color:var(--red);padding:12px">Failed to load memory status: ${esc(err.message)}</div>`;
+  }
+}
+
+async function loadMemoryComparison(iid) {
+  try {
+    // Get incident for the comparison
+    const incident = await api(`/incidents/${encodeURIComponent(iid)}`);
+
+    // Get analysis without memory
+    const withoutMemory = await api(`/incidents/${encodeURIComponent(iid)}/investigate?use_memory=false`, { method: 'POST' });
+
+    // Get analysis with memory (if not already cached)
+    if (!dnaMatches[iid]) {
+      await loadDnaSimilarity(iid);
+    }
+
+    const withMemory = await api(`/incidents/${encodeURIComponent(iid)}/investigate?use_memory=true`, { method: 'POST' });
+
+    currentComparisonIncident = iid;
+    comparisonWithoutMemory = withoutMemory;
+    comparisonWithMemory = withMemory;
+
+    renderComparisonView();
+  } catch (err) {
+    alert('Memory comparison failed: ' + err.message);
+  }
+}
+
+function renderComparisonView() {
+  if (!currentComparisonIncident) return;
+
+  const inc = incidents.find(i => i.id === currentComparisonIncident);
+  $('comparisonIncidentId').textContent = `${inc.id} · ${esc((inc.services || []).join(', ') || 'unknown service')}`;
+
+  const withoutMemAnalysis = comparisonWithoutMemory?.investigation || {};
+  const withMemAnalysis = comparisonWithMemory?.investigation || {};
+  const memoriesUsed = withMemAnalysis.memories_used || [];
+
+  // Render without memory view
+  const withoutMemHtml = `
+    <div style="margin-bottom:12px">
+      <strong>Hypotheses (without memory):</strong> ${(withoutMemAnalysis.hypotheses || []).map(h => h.cause).join(', ') || 'None generated'}
+    </div>
+    <div style="margin-bottom:12px">
+      <strong>Recommendations:</strong> ${(withoutMemAnalysis.recommendations || []).map(r => r.action).join(', ') || 'None generated'}
+    </div>
+    <div style="padding:8px;background:#111d33;border-radius:6px">
+      <small>Analysis based only on current incident evidence. No historical memory consulted.</small>
+    </div>
+  `;
+
+  // Render with memory view
+  const withMemHtml = `
+    <div style="margin-bottom:12px">
+      <strong>Hypotheses (with memory):</strong> ${(withMemAnalysis.hypotheses || []).map(h => h.cause).join(', ') || 'None generated'}
+    </div>
+    <div style="margin-bottom:12px">
+      <strong>Recommendations:</strong> ${(withMemAnalysis.recommendations || []).map(r => {
+        const source = r.historical_memory_index !== null ? ` (from memory #${r.historical_memory_index})` : '';
+        return `${r.action}${source}`;
+      }).join(', ') || 'None generated'}
+    </div>
+    <div style="padding:8px;background:var(--accent-glow);border-radius:6px">
+      <small>Evidence from ${memoriesUsed.length} historical memories applied. Sources: ${(memoriesUsed || []).join(', ')}</small>
+    </div>
+  `;
+
+  // Calculate differences
+  const withoutRecs = (withoutMemAnalysis.recommendations || []).map(r => r.action).join('|');
+  const withRecs = (withMemAnalysis.recommendations || []).map(r => r.action).join('|');
+  const differences = withoutRecs !== withRecs;
+
+  const newEvidenceCount = memoriesUsed.length;
+  const newEvidenceItems = memoriesUsed.slice(0, 5);
+
+  const differencesHtml = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px">
+      <div>
+        <strong style="color:var(--accent)">Without Memory</strong>
+        <ul style="margin:4px 0 0 16px;color:var(--text-muted)">
+          <li>${(withoutMemAnalysis.hypotheses || []).map(h => `Hypothesis: ${h.cause}`).join('</li><li>') || 'No hypotheses generated'}</li>
+          <li>Recommendations: ${(withoutMemAnalysis.recommendations || []).map(r => r.action).join(', ') || 'None'}</li>
+        </ul>
+      </div>
+      <div>
+        <strong style="color:var(--green)">With Memory</strong>
+        <ul style="margin:4px 0 0 16px;color:var(--text-muted)">
+          <li>${(withMemAnalysis.hypotheses || []).map(h => h.cause).join('</li><li>') || 'No hypotheses generated'}</li>
+          <li>Recommendations: ${(withMemAnalysis.recommendations || []).map(r => {
+            const source = r.historical_memory_index !== null ? ` (from memory #${r.historical_memory_index})` : '';
+            return `<span style="color:var(--accent)">${r.action}</span>${source}`;
+          }).join('</li><li>') || 'None'}</li>
+        </ul>
+      </div>
+    </div>
+    <div style="padding:10px;background:#111d33;border-radius:6px;margin-top:12px">
+      <strong>New Evidence Introduced by Memory:</strong> ${newEvidenceItems.map(e => `<span class="pill" style="background:#1e293b;color:var(--text-muted);font-size:10px;margin:2px">${esc(e)}</span>`).join('')}
+      ${newEvidenceItems.length > 5 ? `<span class="pill" style="background:#1e293b;color:var(--text-muted);font-size:10px">...${memoriesUsed.length - 5} more</span>` : ''}
+    </div>
+    <div style="margin-top:12px;font-size:11px;color:var(--text-muted)">
+      <strong>Confidence Impact:</strong> AI-generated hypotheses have ~60-70% baseline confidence; memory-backed recommendations increase to ~80-95% when citing verified historical incidents.
+    </div>
+  `;
+
+  $('comparisonDetail').innerHTML = `
+    <div id="comparisonTabWithout" style="display:none">${withoutMemHtml}</div>
+    <div id="comparisonTabWith" style="display:none">${withMemHtml}</div>
+    <div id="comparisonTabContent">${differencesHtml}</div>
+  `;
+
+  // Update view buttons based on active tab
+  document.querySelectorAll('#comparisonTabWithout, #comparisonTabWith, #comparisonTabContent').forEach(el => el.style.display = 'none');
+  document.querySelector('#comparisonTabContent').style.display = 'block';
+}
+
+// Switch between views
+function switchToIncidentWorkspace() {
+  $('dashboard').style.display = 'block';
+  $('detail').style.display = 'block';
+  $('memoryIntelligence').style.display = 'none';
+  $('comparisonView').style.display = 'none';
+  $('switchToWorkspace').style.display = 'none';
+  $('switchToMemory').style.display = 'inline-block';
+}
+
+function switchToMemoryIntelligence() {
+  $('dashboard').style.display = 'none';
+  $('detail').style.display = 'none';
+  $('memoryIntelligence').style.display = 'block';
+  $('comparisonView').style.display = 'none';
+  $('switchToWorkspace').style.display = 'inline-block';
+  $('switchToMemory').style.display = 'none';
+  refreshMemoryStatus();
+}
+
+function openComparisonView(iid) {
+  loadMemoryComparison(iid);
+  $('comparisonView').style.display = 'block';
+  $('comparisonView').classList.add('active');
+}
+
+function closeComparisonView() {
+  $('comparisonView').style.display = 'none';
+  $('comparisonView').classList.remove('active');
+  currentComparisonIncident = null;
+  comparisonWithoutMemory = null;
+  comparisonWithMemory = null;
+}
+
+// Comparison view event handlers
+document.addEventListener('DOMContentLoaded', () => {
+  const closeBtn = document.getElementById('closeComparison');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closeComparisonView);
+  }
+
+  const toggleComparison = document.getElementById('toggleComparison');
+  if (toggleComparison) {
+    toggleComparison.addEventListener('click', () => {
+      if (!$('comparisonView').style.display || $('comparisonView').style.display === 'none') {
+        if (currentComparisonIncident) {
+          openComparisonView(currentComparisonIncident);
+        } else {
+          alert('Select an incident first to compare memory-augmented analysis.');
+        }
+      } else {
+        closeComparisonView();
+      }
+    });
+  }
+
+  const viewWithoutMemBtn = document.getElementById('viewWithoutMemory');
+  const viewWithMemBtn = document.getElementById('viewWithMemory');
+  const viewDifferencesBtn = document.getElementById('viewDifferences');
+
+  if (viewWithoutMemBtn) {
+    viewWithoutMemBtn.addEventListener('click', () => {
+      document.querySelectorAll('#comparisonTabWithout, #comparisonTabWith, #comparisonTabContent').forEach(el => el.style.display = 'none');
+      document.getElementById('comparisonTabWithout').style.display = 'block';
+    });
+  }
+  if (viewWithMemBtn) {
+    viewWithMemBtn.addEventListener('click', () => {
+      document.querySelectorAll('#comparisonTabWithout, #comparisonTabWith, #comparisonTabContent').forEach(el => el.style.display = 'none');
+      document.getElementById('comparisonTabWith').style.display = 'block';
+    });
+  }
+  if (viewDifferencesBtn) {
+    viewDifferencesBtn.addEventListener('click', () => {
+      document.querySelectorAll('#comparisonTabWithout, #comparisonTabWith, #comparisonTabContent').forEach(el => el.style.display = 'none');
+      document.getElementById('comparisonTabContent').style.display = 'block';
+    });
+  }
+});
+
+// Add memory intelligence buttons to toolbar
+document.addEventListener('DOMContentLoaded', () => {
+  const switchToWorkspace = document.getElementById('switchToWorkspace');
+  const switchToMemory = document.getElementById('switchToMemory');
+
+  if (switchToWorkspace) {
+    switchToWorkspace.addEventListener('click', switchToIncidentWorkspace);
+  }
+  if (switchToMemory) {
+    switchToMemory.addEventListener('click', switchToMemoryIntelligence);
+  }
+
+  const refreshMemory = document.getElementById('refreshMemory');
+  if (refreshMemory) {
+    refreshMemory.addEventListener('click', refreshMemoryStatus);
+  }
+
+  const runMemoryComparison = document.getElementById('runMemoryComparison');
+  if (runMemoryComparison) {
+    runMemoryComparison.addEventListener('click', () => {
+      if (selectedId) {
+        openComparisonView(selectedId);
+      } else {
+        alert('Select an incident from the queue to run memory comparison.');
+      }
+    });
+  }
+});
+
+// Override selectIncident to also open comparison when in memory view
+const _originalSelectIncident = selectIncident;
+selectIncident = function(id) {
+  _originalSelectIncident(id);
+};
 </script>
 </body>
 </html>

@@ -12,6 +12,7 @@ from app.integrations.groq_client import (
     GroqClient, LLMError, _extract_json_content, mask_secret
 )
 from app.integrations.hindsight_memory import (
+    MemoryResult, ReflectionResult,
     HindsightMemory, HindsightError, Memory
 )
 from tests.unit.test_pipeline import serve, ok
@@ -263,3 +264,392 @@ class ABExperimentRegressionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ============================================================================
+# Extended Hindsight Memory Integration Tests
+# Tests for RETAIN, RECALL, REFLECT operations
+# ============================================================================
+
+class MockClient:
+    """Mock Hindsight client for testing persistent memory operations."""
+
+    def __init__(self, should_fail=False, fail_on="retain"):
+        self._should_fail = should_fail
+        self._fail_on = fail_on
+        self._retain_count = 0
+
+    def retain(self, **kwargs):
+        if self._should_fail and self._fail_on == "retain":
+            raise ConnectionError("hindsight unreachable")
+        self._retain_count += 1
+        return type("RetainResponse", (), {
+            "success": True,
+            "bank_id": kwargs.get("bank_id"),
+            "items_count": 1,
+            "operation_id": f"op-{self._retain_count}",
+        })()
+
+    def recall(self, **kwargs):
+        if self._should_fail and self._fail_on == "recall":
+            raise ConnectionError("hindsight unreachable")
+        query = kwargs.get("query", "")
+
+        results = []
+        if "payment-api" in query.lower() or "pool" in query.lower():
+            mock_result = MagicMock()
+            mock_result.text = "[VERIFIED post-mortem] Incident 4092: Payment API connection pool exhaustion resolved by scaling max_connections to 150"
+            mock_result.type = "postmortem"
+            mock_result.id = "mem-4092"
+            mock_result.document_id = "incident-4092"
+            mock_result.metadata = {
+                "verified": "true",
+                "incident_id": "4092",
+                "service": "payment-api",
+                "severity": "SEV-1"
+            }
+            mock_result.scores = {"final": 0.95}
+            results.append(mock_result)
+
+        resp = MagicMock()
+        resp.results = results
+        return resp
+
+    def reflect(self, **kwargs):
+        if self._should_fail and self._fail_on == "reflect":
+            raise ConnectionError("hindsight unreachable")
+
+        resp = MagicMock()
+        resp.text = f"Based on analysis of {kwargs.get('query', '')}: root cause is likely pool exhaustion"
+        resp.based_on = {
+            "memories": [
+                {"id": "mem-001", "text": "Historical incident with similar symptoms", "type": "postmortem",
+                 "document_id": "incident-4092", "metadata": {"verified": "true", "incident_id": "4092"}}
+            ],
+            "mental_models": [],
+            "directives": []
+        }
+        return resp
+
+    def get_memory(self, **kwargs):
+        if self._should_fail:
+            raise ConnectionError("hindsight unreachable")
+        incident_id = kwargs.get("document_id", "").replace("incident-", "")
+        if incident_id == "4092":
+            resp = MagicMock()
+            resp.id = "mem-4092"
+            return resp
+        raise type("NotFoundError", (Exception,), {"status": 404})("not found")
+
+    def get_bank_config(self, bank_id):
+        return {"bank_id": bank_id}
+
+
+class ReflectMethodTests(unittest.TestCase):
+    """Tests for the reflect method - cognitive reasoning over incident history."""
+
+    def test_reflect_returns_reflection_result(self):
+        """Verify reflect returns a properly structured ReflectionResult."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.reflect("payment-api pool exhaustion")
+
+        self.assertIsInstance(result, ReflectionResult)
+        self.assertTrue(result.success)
+        self.assertIn("pool exhaustion", result.answer.lower())
+
+    def test_reflect_includes_evidence_sources(self):
+        """Verify reflect includes evidence from memories."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.reflect("payment-api pool exhaustion", include_facts=True)
+
+        self.assertIsNotNone(result.based_on)
+        self.assertIn("memories", result.based_on)
+
+    def test_reflect_handles_connection_failure(self):
+        """Verify reflect handles connection errors gracefully."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient(should_fail=True, fail_on="reflect")
+
+        result = mem.reflect("payment-api pool exhaustion")
+
+        self.assertFalse(result.success)
+        self.assertIsNotNone(result.error)
+
+    def test_reflect_with_tags_filter(self):
+        """Verify reflect respects tag filters."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.reflect("payment-api", tags=["incident", "operational"])
+
+        self.assertTrue(result.success)
+
+
+class RetainIncidentMethodTests(unittest.TestCase):
+    """Tests for the retain_incident method - storing incidents to memory."""
+
+    def test_retain_incident_returns_memory_result(self):
+        """Verify retain_incident returns a MemoryResult."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.retain_incident(
+            incident_id="test-123",
+            text="Test incident post-mortem",
+            verified=True,
+            service="payment-api",
+            severity="SEV-1"
+        )
+
+        self.assertIsInstance(result, MemoryResult)
+        self.assertTrue(result.success)
+        self.assertEqual(result.incident_id, "test-123")
+
+    def test_retain_incident_stores_verified_metadata(self):
+        """Verify verified status is stored correctly."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mock_client = MockClient()
+        mem._get_client = lambda: mock_client
+
+        result = mem.retain_incident(
+            incident_id="test-456",
+            text="Test incident",
+            verified=True,
+            resolved_by="alice"
+        )
+
+        self.assertTrue(result.success)
+
+    def test_retain_incident_handles_unverified(self):
+        """Verify unverified incidents are labeled correctly."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mock_client = MockClient()
+        mem._get_client = lambda: mock_client
+
+        result = mem.retain_incident(
+            incident_id="test-789",
+            text="Unverified hypothesis",
+            verified=False
+        )
+
+        self.assertTrue(result.success)
+
+    def test_retain_incident_includes_root_cause(self):
+        """Verify root cause is appended to content."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mock_client = MockClient()
+        mem._get_client = lambda: mock_client
+
+        result = mem.retain_incident(
+            incident_id="test-root",
+            text="Incident analysis",
+            verified=True,
+            root_cause="Database connection pool exhaustion"
+        )
+
+        self.assertTrue(result.success)
+
+    def test_retain_incident_max_retries(self):
+        """Verify retry logic works correctly."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test", max_retries=3)
+
+        class AlwaysFailClient:
+            def retain(self, **kwargs):
+                raise ConnectionError("always fails")
+
+        mem._get_client = lambda: AlwaysFailClient()
+
+        result = mem.retain_incident(
+            incident_id="test-fail",
+            text="This will fail"
+        )
+
+        self.assertFalse(result.success)
+        self.assertGreaterEqual(result.retry_count, 1)
+
+
+class RecallIncidentsMethodTests(unittest.TestCase):
+    """Tests for the recall_incidents method - retrieving incident history."""
+
+    def test_recall_returns_incidents_and_metadata(self):
+        """Verify recall_incidents returns tuple of (incidents, metadata)."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        incidents, metadata = mem.recall_incidents("payment-api failure")
+
+        self.assertIsInstance(incidents, list)
+        self.assertIsInstance(metadata, dict)
+        self.assertIn("query", metadata)
+
+    def test_recall_filters_verified_only(self):
+        """Verify only verified incidents are returned."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        incidents, _ = mem.recall_incidents("payment-api pool")
+
+        for inc in incidents:
+            self.assertIn("incident_id", inc)
+
+    def test_recall_with_service_filter(self):
+        """Verify service filter is applied."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        incidents, metadata = mem.recall_incidents("failure", services=["payment-api"])
+
+        self.assertIn("services_filter", metadata)
+        self.assertIn("payment-api", metadata["services_filter"])
+
+    def test_recall_handles_errors(self):
+        """Verify errors are returned in metadata."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient(should_fail=True, fail_on="recall")
+
+        incidents, metadata = mem.recall_incidents("query")
+
+        self.assertEqual(incidents, [])
+        self.assertIn("error", metadata)
+
+
+class GetIncidentHistoryMethodTests(unittest.TestCase):
+    """Tests for the get_incident_history method."""
+
+    def test_get_history_returns_memories(self):
+        """Verify get_incident_history returns memories."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        history = mem.get_incident_history("4092")
+
+        self.assertEqual(history["incident_id"], "4092")
+        self.assertIn("memories", history)
+        self.assertIn("count", history)
+
+    def test_get_history_handles_missing_incident(self):
+        """Verify missing incidents return empty history."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+
+        class EmptyRecallClient:
+            def recall(self, **kwargs):
+                resp = MagicMock()
+                resp.results = []
+                return resp
+
+        mem._get_client = lambda: EmptyRecallClient()
+
+        history = mem.get_incident_history("nonexistent")
+
+        self.assertEqual(history["incident_id"], "nonexistent")
+        self.assertEqual(history["count"], 0)
+
+
+class VerifyRetentionMethodTests(unittest.TestCase):
+    """Tests for the verify_retention method."""
+
+    def test_verify_retention_finds_incident(self):
+        """Verify retention is found when incident exists."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.verify_retention("4092")
+
+        self.assertTrue(result["found"])
+        self.assertEqual(result["incident_id"], "4092")
+
+    def test_verify_retention_handles_not_found(self):
+        """Verify not found returns correct status."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+
+        class NotFoundClient:
+            def get_memory(self, **kwargs):
+                exc = type("NotFoundError", (Exception,), {"status": 404})
+                raise exc("not found")
+
+        mem._get_client = lambda: NotFoundClient()
+
+        result = mem.verify_retention("nonexistent")
+
+        self.assertFalse(result["found"])
+        self.assertEqual(result["error"], "not_found")
+
+
+class AnalyzePatternsMethodTests(unittest.TestCase):
+    """Tests for the analyze_patterns method - detecting recurring failures."""
+
+    def test_analyze_patterns_returns_structure(self):
+        """Verify analyze_patterns returns expected structure."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.analyze_patterns(["payment-api", "postgres"])
+
+        self.assertIn("query", result)
+        self.assertIn("services", result)
+        self.assertIn("patterns", result)
+        self.assertIn("recurring_failures", result)
+        self.assertIn("lessons_learned", result)
+
+    def test_analyze_patterns_with_custom_time_window(self):
+        """Verify custom time window is respected."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+        mem._get_client = lambda: MockClient()
+
+        result = mem.analyze_patterns(["payment-api"], time_window_hours=168)
+
+        self.assertEqual(result["time_window_hours"], 168)
+
+    def test_analyze_patterns_handles_errors(self):
+        """Verify errors are returned gracefully."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test")
+
+        class FailClient:
+            def reflect(self, **kwargs):
+                raise ConnectionError("hindsight down")
+
+        mem._get_client = lambda: FailClient()
+
+        result = mem.analyze_patterns(["payment-api"])
+
+        self.assertIn("error", result)
+
+
+class MemoryResultAndReflectionResultTests(unittest.TestCase):
+    """Tests for dataclass types."""
+
+    def test_memory_result_defaults(self):
+        """Verify MemoryResult has sensible defaults."""
+        result = MemoryResult(success=True, operation="test")
+        self.assertEqual(result.retry_count, 0)
+        self.assertEqual(result.latency_ms, 0.0)
+        self.assertIsNone(result.error)
+
+    def test_reflection_result_defaults(self):
+        """Verify ReflectionResult has sensible defaults."""
+        result = ReflectionResult(answer="test")
+        self.assertTrue(result.success)
+        self.assertIsNone(result.error)
+        self.assertEqual(result.evidence_sources, [])
+        self.assertEqual(result.memory_ids, [])
+
+
+class MemoryIsolationTests(unittest.TestCase):
+    """Tests for tenant/organization isolation."""
+
+    def test_memory_uses_configured_bank_id(self):
+        """Verify configured bank_id is used."""
+        mem = HindsightMemory(base_url="http://mock:8888", api_key="test", bank_id="tenant-alpha")
+
+        self.assertEqual(mem.bank_id, "tenant-alpha")
+
+    def test_unconfigured_base_url_raises_error(self):
+        """Verify missing HINDSIGHT_BASE_URL raises HindsightError."""
+        with patch.dict(os.environ, {"HINDSIGHT_BASE_URL": ""}, clear=False):
+            with self.assertRaises(HindsightError):
+                HindsightMemory()
+

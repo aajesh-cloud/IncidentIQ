@@ -62,7 +62,10 @@ def validate_config() -> tuple[list[str], dict[str, str]]:
     """Validate environment configuration safely without exposing secrets."""
     groq_key = os.environ.get("GROQ_API_KEY", "")
     hindsight_url = os.environ.get("HINDSIGHT_BASE_URL", "")
-    hindsight_key = os.environ.get("HINDSIGHT_EXPERIMENT_API_KEY", "")
+    hindsight_key = (
+        os.environ.get("HINDSIGHT_EXPERIMENT_API_KEY")
+        or os.environ.get("HINDSIGHT_API_KEY", "")
+    )
     groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
     exp_bank = os.environ.get("HINDSIGHT_EXPERIMENT_BANK_ID", "opsmemory-ab-experiment")
 

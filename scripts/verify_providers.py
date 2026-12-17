@@ -142,14 +142,17 @@ def check_groq() -> dict:
 def check_hindsight() -> dict:
     """Verify Hindsight SDK connectivity, retention, and recall using an isolated experiment bank."""
     base_url = os.environ.get("HINDSIGHT_BASE_URL")
-    api_key = os.environ.get("HINDSIGHT_EXPERIMENT_API_KEY")
+    api_key = (
+        os.environ.get("HINDSIGHT_EXPERIMENT_API_KEY")
+        or os.environ.get("HINDSIGHT_API_KEY")
+    )
     exp_bank = os.environ.get("HINDSIGHT_EXPERIMENT_BANK_ID", "opsmemory-ab-experiment")
     if not base_url or not base_url.strip():
         return {
             "configured": False,
             "status": "not_configured",
             "bank_id": exp_bank,
-            "note": "HINDSIGHT_BASE_URL is not set in .env"
+            "note": "HINDSIGHT_BASE_URL is missing or empty in .env"
         }
 
     t0 = time.monotonic()
@@ -161,6 +164,7 @@ def check_hindsight() -> dict:
         "connection": False,
         "retention": False,
         "retrieval": False,
+        "reflection": False,
         "fixture_match": False,
         "error": None
     }
@@ -210,9 +214,19 @@ def check_hindsight() -> dict:
             for r in recalled
         )
         result["fixture_match"] = matched
-        result["status"] = "connected" if matched else "retrieval_mismatch"
+        reflection = mem.reflect(
+            f"Summarize the historical evidence for {fixture_doc_id}.",
+            context=f"Verification probe for synthetic document {fixture_doc_id}",
+            include_facts=True,
+        )
+        result["reflection"] = bool(reflection.success and reflection.answer.strip())
+        result["reflection_evidence_count"] = len(reflection.evidence_sources)
+        result["reflection_error"] = reflection.error
+        result["status"] = "connected" if matched and result["reflection"] else "operation_mismatch"
         if not matched:
             result["error"] = f"recalled {len(recalled)} memories but fixture {fixture_doc_id} was not present"
+        elif not result["reflection"]:
+            result["error"] = reflection.error or "reflection returned no answer"
 
     except Exception as exc:
         result["status"] = "error"
@@ -246,7 +260,9 @@ def check_prometheus() -> dict:
         return {
             "configured": True,
             "status": "error",
-            "error": f"{type(exc).__name__}: {exc}"
+            # SDK/HTTP exception text can include request details; keep the
+            # diagnostic useful without risking credential disclosure.
+            "error": f"{type(exc).__name__} (details redacted)"
         }
 
 
@@ -319,6 +335,14 @@ def build_verification_table(report: dict) -> list[tuple[str, str, str]]:
         rows.append(("Exact fixture recall", "FAILED", f"Fixture not found in recalled memories: {hindsight.get('error')}"))
 
     # 9. PostgreSQL preservation
+    if hindsight.get("reflection"):
+        rows.append(("Real memory reflection", "VERIFIED", f"Reflection returned an answer with {hindsight.get('reflection_evidence_count', 0)} evidence source(s)"))
+    elif not hindsight.get("configured"):
+        rows.append(("Real memory reflection", "FAILED", "Blocked: Hindsight configuration missing"))
+    else:
+        rows.append(("Real memory reflection", "FAILED", f"Reflection failed: {hindsight.get('reflection_error') or hindsight.get('error')}"))
+
+    # 10. PostgreSQL preservation
     if pg.get("preservation_verified") and pg.get("status") == "connected":
         rows.append(("PostgreSQL preservation", "VERIFIED", f"Read-only verified: incidents={pg['counts']['incidents']}, events={pg['counts']['events']}"))
     else:

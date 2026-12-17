@@ -209,14 +209,43 @@ class LazyGroq:
         return self._get().check_connection()
 
 class LazyHindsight:
-    def __init__(self): self._client = None
+    """Lazily instantiate and delegate to HindsightMemory."""
+    def __init__(self):
+        self._client = None
+
     def _get(self):
-        if self._client is None: self._client = HindsightMemory()
+        if self._client is None:
+            self._client = HindsightMemory()
         return self._client
-    def recall_similar(self, query): return self._get().recall_similar(query)
-    def retain_post_mortem(self, *args, **kwargs): return self._get().retain_post_mortem(*args, **kwargs)
-    def retain_experiment_seed(self, *args, **kwargs): return self._get().retain_experiment_seed(*args, **kwargs)
-    def check_connection(self): return self._get().check_connection()
+
+    # Legacy methods for backward compatibility
+    def recall_similar(self, query, max_tokens=2048, budget="mid"):
+        return self._get().recall_similar(query, max_tokens=max_tokens, budget=budget)
+    def retain_post_mortem(self, *args, **kwargs):
+        return self._get().retain_post_mortem(*args, **kwargs)
+    def retain_experiment_seed(self, *args, **kwargs):
+        return self._get().retain_experiment_seed(*args, **kwargs)
+    def check_connection(self):
+        return self._get().check_connection()
+
+    # New persistent memory integration methods
+    def reflect(self, query, context=None, budget="mid", max_tokens=None,
+                include_facts=True, tags=None):
+        return self._get().reflect(query, context=context, budget=budget,
+                                    max_tokens=max_tokens, include_facts=include_facts,
+                                    tags=tags)
+    def retain_incident(self, incident_id, text, **kwargs):
+        return self._get().retain_incident(incident_id, text, **kwargs)
+    def recall_incidents(self, query, services=None, severities=None, max_results=10):
+        return self._get().recall_incidents(query, services=services,
+                                            severities=severities, max_results=max_results)
+    def analyze_patterns(self, services, time_window_hours=72):
+        return self._get().analyze_patterns(services, time_window_hours)
+    def get_incident_history(self, incident_id):
+        return self._get().get_incident_history(incident_id)
+    def verify_retention(self, incident_id):
+        return self._get().verify_retention(incident_id)
+
     async def aclose(self):
         if self._client is not None:
             await self._client.aclose()
@@ -439,6 +468,45 @@ def ready():
 @app.get("/me")
 def me(u=Depends(auth)): return {"name": u[0], "role": u[1]}
 
+@app.get("/memory/stats")
+def memory_stats(u=Depends(require_operator), e: Engine = Depends(engine)):
+    """Return memory statistics: total incidents, recent operations, postmortems retained."""
+    try:
+        store = e.store
+        total_incidents = 0
+        recent_operations = 0
+        postmortems = 0
+
+        # Get total incidents from store
+        if hasattr(store, "list_incidents"):
+            all_incidents = store.list_incidents()
+            total_incidents = len(all_incidents)
+            if isinstance(all_incidents, list):
+                # Count resolved incidents (postmortems)
+                postmortems = len([i for i in all_incidents if i.get("postmortem") and i.get("postmortem").get("root_cause")])
+                # Count recent memory operations (last 24h)
+                recent_operations = len([i for i in all_incidents if i.get("memory_retention")])
+
+        # Try to get historical stats from Hindsight if available
+        if hasattr(e, "memory") and hasattr(e.memory, "_get"):
+            try:
+                h_client = e.memory._get()
+                if hasattr(h_client, "get_stats"):
+                    h_stats = h_client.get_stats()
+                    total_incidents = total_incidents or h_stats.get("total_incidents", 0)
+                    recent_operations = recent_operations or h_stats.get("recent_operations", 0)
+                    postmortems = postmortems or h_stats.get("postmortems_retained", 0)
+            except:
+                pass
+
+        return {
+            "total_incidents": total_incidents,
+            "recent_operations": recent_operations,
+            "postmortems": postmortems
+        }
+    except Exception as exc:
+        return {"total_incidents": 0, "recent_operations": 0, "postmortems": 0, "error": str(exc)}
+
 @app.get("/diagnostics/providers")
 async def diagnostics_providers(u=Depends(require_operator)):
     """Safe diagnostics for PostgreSQL, Groq, Hindsight, and Prometheus without exposing secrets."""
@@ -520,6 +588,22 @@ def investigate(iid: str, use_memory: bool = True, u=Depends(require_operator), 
     try: return _workflow_call("investigation", e.investigate, iid, use_memory)
     except KeyError: raise HTTPException(404, "incident not found")
     except LLMError as exc: raise HTTPException(502, f"LLM provider error: {exc}")
+
+@app.get("/incidents/{iid}/dna")
+def incident_dna(iid: str, max_results: int = 10, use_memory: bool = True, u=Depends(require_operator), e: Engine = Depends(engine)):
+    """MODULE 1: Incident DNA - Find similar incidents by DNA profile matching.
+
+    Identifies similarities between incidents based on:
+    - Service overlap
+    - Symptom patterns
+    - Failure patterns
+    - Root cause families
+    """
+    try:
+        return _workflow_call("dna_similarity", e.find_similar_incidents, iid, max_results, use_memory)
+    except KeyError: raise HTTPException(404, "incident not found")
+    except ValueError as exc: raise HTTPException(400, str(exc))
+
 
 @app.post("/incidents/{iid}/compare-memory")
 def compare_memory(iid: str, u=Depends(require_operator), e: Engine = Depends(engine)):

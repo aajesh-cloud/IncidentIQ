@@ -11,6 +11,11 @@ from .core.remediation import ApprovalRequest, VerificationCriteria, Authorizati
 from .core.severity import assess
 from .core.safety import sanitize_untrusted
 from .core.adapter_registry import ROLE_RANK, check_preconditions
+from .core.dna import (
+    build_incident_dna, compute_dna_similarity, find_similar_incidents_via_memory,
+    find_similar_incidents_local, analyze_dna_with_hindsight,
+    generate_dna_comparison_report, IncidentDNA, SimilarityResult, DNAComparisonReport
+)
 
 
 def _query(c):
@@ -350,6 +355,66 @@ class Engine:
         self._save_incident(inc)
         if hasattr(self.store, "append_audit"): self.store.append_audit("system", "recovery_verification", {"incident_id": iid, "resolved": inc["verification"]["resolved"], "retention": retention})
         return pm, retained
+
+    def find_similar_incidents(self, iid: str, max_results: int = 10, use_memory: bool = True) -> dict:
+        """MODULE 1: Incident DNA - Find similar incidents by DNA profile matching.
+
+        Identifies similarities between incidents based on:
+        - Service overlap
+        - Symptom patterns
+        - Failure patterns
+        - Root cause families
+        - Severity and environment
+
+        Returns a DNA comparison report with evidence sources.
+        """
+        inc = self._get_incident(iid)
+        all_incidents = self.store.list_incidents() if hasattr(self.store, "list_incidents") else list(self.store.incidents.values())
+
+        report, error = generate_dna_comparison_report(
+            incident_id=iid,
+            incidents_db=all_incidents,
+            memory=self.memory if use_memory else None,
+            use_memory=use_memory,
+            max_results=max_results
+        )
+
+        result = {
+            "incident_id": report.current_incident_id,
+            "matches": [
+                {
+                    "similar_incident_id": m.similar_incident_id,
+                    "similarity_score": m.similarity_score,
+                    "shared_services": m.shared_services,
+                    "shared_symptoms": m.shared_symptoms,
+                    "root_cause_family": m.root_cause_family,
+                    "shared_root_cause_indicator": m.shared_root_cause_indicator,
+                    "evidence": m.evidence,
+                    "memory_ids": m.memory_ids,
+                    "error": m.error,
+                    "latency_ms": m.latency_ms
+                }
+                for m in report.matches
+            ],
+            "unmatched_patterns": report.unmatched_patterns,
+            "common_root_causes": report.common_root_causes,
+            "confidence": report.confidence,
+            "recommendation": report.recommendation,
+            "source_evidence": report.source_evidence,
+            "total_latency_ms": report.latency_ms,
+        }
+
+        if error:
+            result["memory_error"] = error
+
+        if hasattr(self.store, "append_audit"):
+            self.store.append_audit(
+                "system", "dna_similarity_analysis",
+                {"incident_id": iid, "memory_used": use_memory, "matches_found": len(report.matches), "error": error},
+                resource_id=iid
+            )
+
+        return result
 
 
 class VerificationBlocked(RuntimeError): pass
