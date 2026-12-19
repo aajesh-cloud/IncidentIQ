@@ -1,0 +1,113 @@
+/* IncidentIQ Design Tokens - Obsidian Command Theme (Premium Visual Refresh) */
+:root {
+  /* Color Palette */
+  --obsidian-bg: #0B0F14;
+  --obsidian-card: #12161B;
+  --obsidian-border: #1E242F;
+  --obsidian-accent: #20D3A1;
+  --obsidian-accent-hover: #1EB9C9;
+  --obsidian-cyan: #55B8D5;
+  --obsidian-cyan-hover: #69C9E7;
+  --obsidian-red: #F05252;
+  --obsidian-red-hover: #FF6B6B;
+  --obsidian-amber: #F5B942;
+  --obsidian-amber-hover: #FFD66A;
+  --obsidian-success: #34D399;
+  --obsidian-success-bg: rgba(52, 211, 153, 0.12);
+  --obsidian-warning-bg: rgba(245, 185, 66, 0.1);
+  --obsidian-error-bg: rgba(240, 82, 82, 0.1);
+
+  /* Text Colors */
+  --text-main: #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted: #7B8CA0;
+
+  /* Spacing System - 4px Base (Phase 6 baseline values) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* Radii */
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.15);
+  --shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --shadow-outer: 0 4px 24px rgba(11, 15, 20, 0.4);
+
+  /* Typography Scale (Phase 6 baseline values) */
+  --font-size-xs: 11px;
+  --font-size-sm: 12px;
+  --font-size-base: 13px;
+  --font-size-lg: 14px;
+  --font-size-xl: 16px;
+  --font-size-2xl: 18px;
+  --font-size-3xl: 20px;
+  --font-size-4xl: 24px;
+  --font-size-5xl: 32px;
+
+  /* Z-index Layers */
+  --z-modal: 1000;
+  --z-dropdown: 100;
+  --z-sticky: 50;
+
+  /* Legacy variable aliases for backward compatibility */
+  --bg: var(--obsidian-bg);
+  --sidebar-bg: var(--obsidian-card);
+  --card-bg: var(--obsidian-card);
+  --surface-raised: rgba(18, 22, 27, 0.6);
+  --surface-border: var(--obsidian-border);
+  --surface-bg: var(--obsidian-card);
+  --line: var(--obsidian-border);
+  --text: var(--text-main);
+  --primary: var(--obsidian-accent);
+  --primary-hover: var(--obsidian-accent-hover);
+  --cyan: var(--obsidian-cyan);
+  --success: var(--obsidian-success);
+  --warning: var(--obsidian-amber);
+  --error: var(--obsidian-red);
+  --success-bg: var(--obsidian-success-bg);
+  --warning-bg: var(--obsidian-warning-bg);
+  --error-bg: var(--obsidian-error-bg);
+  --glass-border: var(--obsidian-border);
+  --glass-white: var(--obsidian-card);
+  --deep-teal: var(--text-main);
+  --teal-primary: var(--obsidian-cyan);
+}
+
+/* ============================================================
+   Premium Theme Variables (OpsMemory Visual Refresh)
+   These override the base colors for enhanced visual effects
+   ============================================================ */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #060914;
+    --surface: rgba(13, 21, 39, 0.94);
+    --surface-raised: #111D33;
+    --surface-border: rgba(103, 145, 195, 0.22);
+    --line: rgba(103, 145, 195, 0.16);
+    --text: #EDF5FF;
+    --text-muted: #91A4BD;
+    --accent: #55C8FF;
+    --accent-glow: rgba(56, 189, 248, 0.19);
+    --purple: #B18AFF;
+    --purple-glow: rgba(168, 85, 247, 0.2);
+    --green: #34D399;
+    --amber: #FBBF24;
+    --red: #FB7185;
+    --dna-match-bg: rgba(16, 185, 129, 0.15);
+    --dna-match: #065F46;
+    --btn-secondary-bg: #1E293B;
+    --btn-secondary-color: #94A3B8;
+  }
+}

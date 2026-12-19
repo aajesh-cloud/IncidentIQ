@@ -1,0 +1,147 @@
+/* IncidentIQ Typography System - Obsidian Command */
+
+/* Font Stacks */
+:root {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-body: var(--font-sans);
+  --font-code: var(--font-mono);
+}
+
+/* Base Typography */
+html, body {
+  margin: 0;
+  background: var(--obsidian-bg);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Heading Hierarchy */
+h1 {
+  font-size: var(--font-size-3xl);
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: var(--font-size-2xl);
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+h3 {
+  font-size: var(--font-size-xl);
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+}
+
+h4 {
+  font-size: var(--font-size-lg);
+  margin: 0;
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+/* Title Styles */
+.title-large {
+  font-size: var(--font-size-5xl);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--text-main);
+}
+
+.title-large-accent {
+  color: var(--obsidian-accent);
+}
+
+.title-medium {
+  font-size: var(--font-size-4xl);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--text-main);
+}
+
+.title-small {
+  font-size: var(--font-size-3xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  color: var(--text-secondary);
+}
+
+/* Body Text */
+.body-large {
+  font-size: var(--font-size-lg);
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.body-base {
+  font-size: var(--font-size-base);
+  line-height: 1.5;
+  color: var(--text-main);
+}
+
+.body-sm {
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.body-xs {
+  font-size: var(--font-size-xs);
+  line-height: 1.3;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Typography Helpers */
+.text-primary { color: var(--text-main); }
+.text-secondary { color: var(--text-secondary); }
+.text-muted { color: var(--text-muted); }
+
+.text-accent { color: var(--obsidian-accent); }
+.text-success { color: var(--obsidian-success); }
+.text-warning { color: var(--obsidian-amber); }
+.text-error { color: var(--obsidian-red); }
+.text-cyan { color: var(--obsidian-cyan); }
+
+.font-bold { font-weight: 700; }
+.font-semibold { font-weight: 600; }
+.font-medium { font-weight: 500; }
+.font-regular { font-weight: 400; }
+
+/* Monospace for technical content */
+.mono {
+  font-family: var(--font-mono);
+}
+
+.mono-xs {
+  font-size: var(--font-size-xs);
+}
+
+.mono-sm {
+  font-size: var(--font-size-sm);
+}
+
+.mono-base {
+  font-size: var(--font-size-base);
+}

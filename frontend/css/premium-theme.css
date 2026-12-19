@@ -1,0 +1,234 @@
+/* IncidentIQ Premium Theme - OpsMemory Visual Refresh
+   This file contains the premium visual enhancements that override
+   the base Obsidian Command theme for enhanced visual effects
+*/
+
+:root {
+  --bg: #060914;
+  --surface: rgba(13, 21, 39, 0.94);
+  --surface-raised: #111D33;
+  --surface-border: rgba(103, 145, 195, 0.22);
+  --line: rgba(103, 145, 195, 0.16);
+  --text: #EDF5FF;
+  --text-muted: #91A4BD;
+  --accent: #55C8FF;
+  --accent-glow: rgba(56, 189, 248, 0.19);
+  --purple: #B18AFF;
+  --purple-glow: rgba(168, 85, 247, 0.2);
+  --green: #34D399;
+  --amber: #FBBF24;
+  --red: #FB7185;
+  --dna-match-bg: rgba(16, 185, 129, 0.15);
+  --dna-match: #065F46;
+  --btn-secondary-bg: #1E293B;
+  --btn-secondary-color: #94A3B8;
+}
+
+html {
+  background: var(--bg);
+  scroll-behavior: smooth;
+}
+
+body {
+  background:
+    radial-gradient(ellipse at 12% -10%, rgba(14, 116, 190, 0.20), transparent 38%),
+    radial-gradient(ellipse at 92% 8%, rgba(124, 58, 237, 0.15), transparent 34%),
+    linear-gradient(145deg, #070b17 0%, #080f1e 48%, #060914 100%);
+  color: var(--text);
+  letter-spacing: 0.008em;
+}
+
+header {
+  background: rgba(8, 14, 28, 0.88);
+  border-bottom: 1px solid rgba(93, 155, 211, 0.2);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.22);
+  padding: 16px 28px;
+}
+
+.logo-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0284c7 0%, #2563eb 48%, #8b5cf6 100%);
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.25);
+  font-size: 19px;
+}
+
+h1 {
+  font-size: 20px;
+  letter-spacing: -0.035em;
+}
+
+.subtitle {
+  font-size: 11px;
+  letter-spacing: 0.025em;
+}
+
+main {
+  max-width: 1720px;
+  padding: 24px 28px;
+  gap: 22px;
+  grid-template-columns: minmax(290px, 350px) minmax(0, 1fr);
+}
+
+.panel {
+  background: linear-gradient(155deg, rgba(17, 29, 52, 0.94), rgba(10, 17, 32, 0.97));
+  border: 1px solid var(--surface-border);
+  border-radius: 15px;
+  padding: 19px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.22), inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+.sidebar-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.section {
+  border-top: 1px solid var(--line);
+  padding-top: 19px;
+  margin-top: 21px;
+}
+
+.section-title {
+  color: #b7c9df;
+  font-size: 11px;
+  letter-spacing: 0.11em;
+  margin-bottom: 15px;
+}
+
+.incident-list {
+  gap: 10px;
+  max-height: calc(100vh - 220px);
+  padding: 2px;
+}
+
+.incident-card {
+  background: linear-gradient(120deg, rgba(22, 37, 63, 0.88), rgba(14, 25, 44, 0.92));
+  border: 1px solid rgba(105, 145, 190, 0.17);
+  border-radius: 11px;
+  padding: 13px 14px;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.incident-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(85, 200, 255, 0.55);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2);
+}
+
+.incident-card.active {
+  border-color: rgba(85, 200, 255, 0.8);
+  background: linear-gradient(120deg, rgba(12, 74, 110, 0.48), rgba(30, 41, 75, 0.85));
+  box-shadow: 0 0 0 1px rgba(85, 200, 255, 0.12), 0 8px 24px rgba(14, 116, 190, 0.12);
+}
+
+.incident-card-title {
+  font-size: 13px;
+  letter-spacing: 0.015em;
+}
+
+.pill {
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 9px;
+  letter-spacing: 0.07em;
+}
+
+.provider-badge {
+  background: rgba(20, 34, 57, 0.8);
+  border: 1px solid var(--surface-border);
+  border-radius: 999px;
+  padding: 6px 10px;
+  color: #c7d7e9;
+}
+
+input,
+select,
+button {
+  border-radius: 8px;
+  border-color: rgba(112, 153, 197, 0.25);
+  background: #101c31;
+  color: var(--text);
+  padding: 9px 12px;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.12);
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 16px rgba(37, 99, 235, 0.2);
+}
+
+button.btn-primary {
+  background: linear-gradient(120deg, #0284c7, #2563eb);
+  border-color: #269bd8;
+}
+
+button.btn-success {
+  background: linear-gradient(120deg, #047857, #059669);
+  border-color: #10b981;
+}
+
+button.btn-danger {
+  background: linear-gradient(120deg, #881337, #be123c);
+  border-color: #e11d48;
+}
+
+.metric-box,
+.rec-card {
+  background: linear-gradient(145deg, rgba(20, 35, 59, 0.9), rgba(13, 23, 41, 0.95));
+  border: 1px solid rgba(105, 145, 190, 0.2);
+  border-radius: 11px;
+  padding: 14px;
+}
+
+.metric-value {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+.empty {
+  color: var(--text-muted);
+  padding: 22px 14px;
+  text-align: center;
+}
+
+small {
+  line-height: 1.5;
+}
+
+/* Responsive breakpoints for premium theme */
+@media (max-width: 850px) {
+  main {
+    grid-template-columns: 1fr;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  header {
+    padding: 12px 15px;
+  }
+
+  .panel {
+    padding: 15px;
+    border-radius: 12px;
+  }
+
+  .incident-list {
+    max-height: 360px;
+  }
+}
+
+@media (min-width: 1500px) {
+  main {
+    padding-left: 36px;
+    padding-right: 36px;
+  }
+}

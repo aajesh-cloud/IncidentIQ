@@ -1,0 +1,583 @@
+/* IncidentIQ Components - Obsidian Command */
+
+/* ============================================================
+   Header & Navigation
+   ============================================================ */
+header {
+  padding: var(--space-3) var(--space-6);
+  background: var(--obsidian-card);
+  border-bottom: 1px solid var(--obsidian-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  box-shadow: var(--shadow-sm);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.logo-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--obsidian-accent);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 16px;
+  color: var(--obsidian-bg);
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.toolbar {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+/* ============================================================
+   Buttons
+   ============================================================ */
+input, select, button {
+  font: inherit;
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--obsidian-border);
+  background: var(--obsidian-card);
+  color: var(--text-main);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+input:focus-visible, select:focus-visible, button:focus-visible {
+  outline: none;
+  border-color: var(--obsidian-accent);
+  box-shadow: 0 0 0 2px rgba(32, 211, 161, 0.1);
+}
+
+button {
+  cursor: pointer;
+  background: var(--obsidian-card);
+  border-color: var(--obsidian-border);
+  color: var(--text-main);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--obsidian-accent);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+button.btn-primary {
+  background: var(--obsidian-accent);
+  border-color: var(--obsidian-accent);
+  color: var(--obsidian-bg);
+}
+
+button.btn-primary:hover:not(:disabled) {
+  background: var(--obsidian-accent-hover);
+  border-color: var(--obsidian-accent-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+button.btn-secondary {
+  background: transparent;
+  border: 1px solid var(--obsidian-border);
+  color: var(--text-main);
+}
+
+button.btn-secondary:hover:not(:disabled) {
+  border-color: var(--obsidian-accent);
+  color: var(--obsidian-accent);
+}
+
+button.btn-success {
+  background: var(--obsidian-success);
+  border-color: var(--obsidian-success);
+  color: var(--obsidian-bg);
+}
+
+button.btn-success:hover:not(:disabled) {
+  background: var(--obsidian-success);
+  border-color: var(--obsidian-success);
+}
+
+button.btn-danger {
+  background: var(--obsidian-red);
+  border-color: var(--obsidian-red);
+  color: var(--obsidian-bg);
+}
+
+button.btn-danger:hover:not(:disabled) {
+  background: var(--obsidian-red-hover);
+  border-color: var(--obsidian-red-hover);
+}
+
+button.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary);
+}
+
+button.btn-ghost:hover:not(:disabled) {
+  background: var(--obsidian-card);
+  border-color: var(--obsidian-border);
+  color: var(--text-main);
+}
+
+button.btn-sm {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+button.btn-lg {
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--font-size-lg);
+}
+
+/* ============================================================
+   Form Elements
+   ============================================================ */
+input[type="text"], input[type="password"], input[type="search"], select, textarea {
+  width: auto;
+  min-width: 0;
+}
+
+input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%237B8CA0' d='M6 8.5L2 4.5h8z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  padding-right: 28px;
+}
+
+/* ============================================================
+   Badges, Pills & Status
+   ============================================================ */
+.provider-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--obsidian-border);
+  border: 1px solid var(--obsidian-border);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-green { background: var(--obsidian-success); }
+.dot-amber { background: var(--obsidian-amber); }
+.dot-red { background: var(--obsidian-red); }
+.dot-muted { background: var(--text-muted); }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sev-1 { background: rgba(240, 82, 82, 0.1); color: var(--obsidian-red); border: 1px solid rgba(240, 82, 82, 0.3); }
+.sev-2 { background: rgba(245, 185, 66, 0.1); color: var(--obsidian-amber); border: 1px solid rgba(245, 185, 66, 0.3); }
+.sev-3 { background: rgba(245, 185, 66, 0.1); color: var(--obsidian-amber); border: 1px solid rgba(245, 185, 66, 0.3); }
+.sev-4 { background: rgba(52, 211, 153, 0.1); color: var(--obsidian-success); border: 1px solid rgba(52, 211, 153, 0.3); }
+.sev-critical { background: rgba(240, 82, 82, 0.1); color: var(--obsidian-red); border: 1px solid rgba(240, 82, 82, 0.3); }
+.sev-error { background: rgba(245, 185, 66, 0.1); color: var(--obsidian-amber); border: 1px solid rgba(245, 185, 66, 0.3); }
+.sev-warning { background: rgba(245, 185, 66, 0.1); color: var(--obsidian-amber); border: 1px solid rgba(245, 185, 66, 0.3); }
+.sev-info { background: rgba(52, 211, 153, 0.1); color: var(--obsidian-success); border: 1px solid rgba(52, 211, 153, 0.3); }
+
+.state-open { background: var(--obsidian-border); color: var(--text-muted); border: 1px solid var(--obsidian-border); }
+.state-investigated { background: var(--obsidian-border); color: var(--obsidian-accent); border: 1px solid var(--obsidian-accent); }
+.state-remediation_pending { background: var(--obsidian-border); color: var(--obsidian-amber); border: 1px solid var(--obsidian-amber); }
+.state-pending { background: var(--obsidian-border); color: var(--obsidian-amber); border: 1px solid var(--obsidian-amber); }
+.state-approved { background: var(--obsidian-border); color: var(--obsidian-cyan); border: 1px solid var(--obsidian-cyan); }
+.state-executed { background: var(--obsidian-border); color: var(--obsidian-success); border: 1px solid var(--obsidian-success); }
+.state-resolved { background: var(--obsidian-border); color: var(--obsidian-success); border: 1px solid var(--obsidian-success); }
+.state-unresolved { background: var(--obsidian-border); color: var(--obsidian-red); border: 1px solid var(--obsidian-red); }
+.state-rejected { background: var(--obsidian-border); color: var(--obsidian-red); border: 1px solid var(--obsidian-red); }
+
+.memory-tag {
+  background: var(--obsidian-border);
+  color: var(--obsidian-accent);
+  font-size: var(--font-size-xs);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  border: 1px solid var(--obsidian-border);
+}
+
+/* ============================================================
+   Metric Boxes
+   ============================================================ */
+.metric-box {
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metric-box:hover {
+  border-color: var(--obsidian-accent);
+  box-shadow: 0 0 0 1px var(--obsidian-accent);
+}
+
+.metric-label {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.metric-value {
+  font-size: var(--font-size-xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-main);
+}
+
+/* ============================================================
+   Incident Cards & Lists
+   ============================================================ */
+.incident-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: calc(100vh - 300px);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+.incident-card {
+  width: 100%;
+  text-align: left;
+  display: block;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+}
+
+.incident-card:hover {
+  border-color: var(--obsidian-accent);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+
+.incident-card:active {
+  transform: translateY(1px);
+}
+
+.incident-card:focus-visible {
+  outline: 2px solid var(--obsidian-cyan);
+  outline-offset: 2px;
+}
+
+.incident-card.active {
+  border-color: var(--obsidian-accent);
+  background: rgba(32, 211, 161, 0.06);
+  box-shadow: 0 0 0 1px var(--obsidian-accent);
+}
+
+.incident-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--space-2);
+}
+
+.incident-card-title {
+  font-weight: 700;
+  font-size: var(--font-size-base);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+}
+
+/* ============================================================
+   Memory & Investigation Cards
+   ============================================================ */
+.memory-box {
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.memory-item {
+  background: var(--surface-raised);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.hypothesis-card {
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.rec-card {
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+/* Confidence Bars */
+.conf-bar-bg {
+  background: var(--obsidian-border);
+  border-radius: var(--radius-full);
+  height: 6px;
+  margin: var(--space-2) 0;
+  overflow: hidden;
+}
+
+.conf-bar-fill {
+  background: var(--obsidian-cyan);
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width 0.3s ease;
+}
+
+/* ============================================================
+   Timeline
+   ============================================================ */
+.timeline-event {
+  border-left: 3px solid var(--obsidian-accent);
+  padding: var(--space-2) 0 var(--space-3) var(--space-3);
+  margin-left: var(--space-2);
+  position: relative;
+}
+
+.timeline-event::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: var(--space-3);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--obsidian-accent);
+}
+
+.timeline-time {
+  font-size: var(--font-size-xs);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+}
+
+/* ============================================================
+   Code Blocks
+   ============================================================ */
+pre {
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-xs);
+  overflow-x: auto;
+  color: var(--text-main);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  background: var(--surface-raised);
+  padding: 1px 4px;
+  border-radius: var(--radius-sm);
+}
+
+/* ============================================================
+   Comparison Modal
+   ============================================================ */
+#comparisonView {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--obsidian-bg);
+  z-index: var(--z-modal);
+  overflow: auto;
+  padding: var(--space-8);
+}
+
+#comparisonView > div {
+  background: var(--obsidian-card);
+  margin: auto;
+  border-radius: var(--radius-lg);
+  max-width: 1400px;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--obsidian-border);
+}
+
+/* ============================================================
+   Loading Indicators
+   ============================================================ */
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--obsidian-border);
+  border-top-color: var(--obsidian-accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.loading-overlay {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  color: var(--text-secondary);
+}
+
+/* ============================================================
+   Toast Notifications
+   ============================================================ */
+.toast {
+  position: fixed;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-lg);
+  z-index: calc(var(--z-modal) + 10);
+  max-width: 400px;
+  animation: toast-in 0.2s ease;
+}
+
+.toast-success { border-left: 3px solid var(--obsidian-success); }
+.toast-error { border-left: 3px solid var(--obsidian-red); }
+.toast-warning { border-left: 3px solid var(--obsidian-amber); }
+.toast-info { border-left: 3px solid var(--obsidian-cyan); }
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================================
+   Tooltips
+   ============================================================ */
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-4px);
+  background: var(--obsidian-card);
+  border: 1px solid var(--obsidian-border);
+  color: var(--text-main);
+  font-size: var(--font-size-xs);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: var(--z-dropdown);
+}
+
+[data-tooltip]:hover::after {
+  opacity: 1;
+}
+
+/* ============================================================
+   Dividers
+   ============================================================ */
+.divider {
+  border: none;
+  border-top: 1px solid var(--obsidian-border);
+  margin: var(--space-4) 0;
+}
+
+.divider-soft {
+  border-top-color: rgba(30, 36, 47, 0.5);
+}
+
+/* ============================================================
+   Reduced Motion
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

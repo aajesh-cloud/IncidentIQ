@@ -4,452 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>IncidentIQ · Autonomous Incident Response & Continuous Memory</title>
-<style>
-:root {
-  color-scheme: dark;
-  --bg: #070b14;
-  --surface: #0d1527;
-  --surface-raised: #131f38;
-  --surface-border: #1e2e4f;
-  --line: #1e293b;
-  --text: #f1f5f9;
-  --text-muted: #94a3b8;
-  --accent: #38bdf8;
-  --accent-glow: rgba(56, 189, 248, 0.15);
-  --purple: #a855f7;
-  --purple-glow: rgba(168, 85, 247, 0.15);
-  --red: #f43f5e;
-  --red-bg: rgba(244, 63, 94, 0.12);
-  --amber: #f59e0b;
-  --amber-bg: rgba(245, 158, 11, 0.12);
-  --green: #10b981;
-  --green-bg: rgba(16, 185, 129, 0.12);
-  --dna-match-bg: rgba(16, 185, 129, 0.15);
-  --dna-match: #065f46;
-  --btn-secondary-bg: #1e293b;
-  --btn-secondary-color: #94a3b8;
-}
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  min-height: 100vh;
-}
-header {
-  padding: 14px 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--surface-border);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.logo-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, #0284c7, #8b5cf6);
-  display: grid;
-  place-items: center;
-  font-weight: 800;
-  font-size: 16px;
-  color: white;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.3);
-}
-h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -0.02em; }
-.subtitle { color: var(--text-muted); font-size: 12px; }
-.status-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.provider-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border-radius: 6px;
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  font-size: 11px;
-}
-.dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  display: inline-block;
-}
-.dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
-.dot-amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
-.dot-red { background: var(--red); box-shadow: 0 0 6px var(--red); }
-.dot-muted { background: var(--text-muted); }
 
-.toolbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-input, select, button {
-  font: inherit;
-  border-radius: 6px;
-  padding: 7px 11px;
-  border: 1px solid var(--surface-border);
-  background: var(--surface-raised);
-  color: var(--text);
-}
-input:focus, select:focus {
-  outline: none;
-  border-color: var(--accent);
-}
-button {
-  cursor: pointer;
-  background: #172554;
-  border-color: #1e3a8a;
-  color: #93c5fd;
-  font-weight: 500;
-  transition: all 0.15s ease;
-}
-button:hover:not(:disabled) {
-  background: #1e40af;
-  color: white;
-  border-color: #3b82f6;
-}
-button:disabled { opacity: 0.45; cursor: not-allowed; }
-button.btn-primary {
-  background: #0284c7;
-  border-color: #0369a1;
-  color: white;
-}
-button.btn-primary:hover:not(:disabled) {
-  background: #0369a1;
-}
-button.btn-success {
-  background: #065f46;
-  border-color: #047857;
-  color: #a7f3d0;
-}
-button.btn-success:hover:not(:disabled) {
-  background: #047857;
-  color: white;
-}
-button.btn-danger {
-  background: #881337;
-  border-color: #9f1239;
-  color: #fecdd3;
-}
-button.btn-danger:hover:not(:disabled) {
-  background: #9f1239;
-  color: white;
-}
+<!-- CSS Stylesheets - Loading Order Matters -->
+<link rel="stylesheet" href="/css/variables.css">
+<link rel="stylesheet" href="/css/typography.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/dashboard.css">
+<link rel="stylesheet" href="/css/workspace.css">
+<link rel="stylesheet" href="/css/utilities.css">
+<link rel="stylesheet" href="/css/premium-theme.css">
 
-main {
-  max-width: 1600px;
-  margin: auto;
-  padding: 18px 24px;
-  display: grid;
-  grid-template-columns: 340px 1fr;
-  grid-template-rows: auto auto;
-  gap: 20px;
-}
-#dashboard { grid-column: 1 / -1; }
-.panel {
-  background: var(--surface);
-  border: 1px solid var(--surface-border);
-  border-radius: 10px;
-  padding: 16px;
-  min-width: 0;
-}
-.sidebar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-.incident-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: calc(100vh - 200px);
-  overflow-y: auto;
-}
-.incident-card {
-  width: 100%;
-  text-align: left;
-  display: block;
-  padding: 11px 13px;
-  border-radius: 8px;
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-.incident-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
-.incident-card.active {
-  border-color: var(--accent);
-  background: #0f2240;
-  box-shadow: 0 0 12px var(--accent-glow);
-}
-.incident-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 6px;
-}
-.incident-card-title {
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--text);
-}
-.pill {
-  display: inline-block;
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.sev-1 { background: var(--red-bg); color: var(--red); border: 1px solid rgba(244, 63, 94, 0.3); }
-.sev-2 { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.3); }
-.sev-3 { background: rgba(234, 179, 8, 0.12); color: #eab308; border: 1px solid rgba(234, 179, 8, 0.3); }
-.sev-4 { background: var(--green-bg); color: var(--green); border: 1px solid rgba(16, 185, 129, 0.3); }
-.state-open { background: #1e293b; color: #94a3b8; }
-.state-investigated { background: #1e3a8a; color: #93c5fd; }
-.state-remediation_pending { background: #78350f; color: #fde68a; }
-.state-resolved { background: #064e3b; color: #6ee7b7; }
-.state-unresolved { background: #881337; color: #fecdd3; }
-
-.section {
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--surface-border);
-}
-.section-title {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.metric-box {
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  padding: 10px 14px;
-}
-.metric-label { font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
-.metric-value { font-size: 14px; font-weight: 600; }
-
-/* Hindsight Continuous Memory visual container */
-.memory-box {
-  background: linear-gradient(135deg, rgba(168, 85, 247, 0.08), rgba(56, 189, 248, 0.05));
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 14px;
-  box-shadow: 0 0 16px var(--purple-glow);
-}
-.memory-item {
-  background: var(--surface);
-  border: 1px solid rgba(168, 85, 247, 0.25);
-  border-radius: 6px;
-  padding: 10px 12px;
-  margin-top: 8px;
-}
-.memory-tag {
-  background: rgba(168, 85, 247, 0.2);
-  color: #d8b4fe;
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-weight: 600;
-}
-
-/* Hypothesis cards */
-.hypothesis-card {
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 10px;
-}
-.conf-bar-bg {
-  height: 6px;
-  background: #1e293b;
-  border-radius: 3px;
-  margin: 8px 0;
-  overflow: hidden;
-}
-.conf-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #38bdf8, #818cf8);
-  border-radius: 3px;
-}
-
-/* Recommendation cards */
-.rec-card {
-  background: var(--surface-raised);
-  border: 1px solid var(--surface-border);
-  border-radius: 8px;
-  padding: 14px;
-  margin-bottom: 12px;
-}
-.timeline-event {
-  border-left: 2px solid var(--surface-border);
-  padding: 4px 0 14px 14px;
-  margin-left: 6px;
-  position: relative;
-}
-.timeline-event::before {
-  content: "";
-  position: absolute;
-  left: -5px;
-  top: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.timeline-time { font-size: 11px; color: var(--text-muted); }
-.empty {
-  text-align: center;
-  padding: 48px 16px;
-  color: var(--text-muted);
-}
-pre {
-  background: #050811;
-  border: 1px solid var(--surface-border);
-  padding: 12px;
-  border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  overflow-x: auto;
-  color: #cbd5e1;
-}
-@media (max-width: 850px) {
-  main { grid-template-columns: 1fr; }
-  header { padding: 12px 16px; }
-}
-/* OpsMemory premium command-center visual refresh */
-:root {
-  --bg:#060914; --surface:rgba(13,21,39,.94); --surface-raised:#111d33;
-  --surface-border:rgba(103,145,195,.22); --line:rgba(103,145,195,.16);
-  --text:#edf5ff; --text-muted:#91a4bd; --accent:#55c8ff;
-  --accent-glow:rgba(56,189,248,.19); --purple:#b18aff;
-  --green:#34d399; --amber:#fbbf24; --red:#fb7185;
-  --dna-match-bg:rgba(16,185,129,.15); --dna-match:#065f46;
-  --btn-secondary-bg:#1e293b; --btn-secondary-color:#94a3b8;
-}
-html { background:var(--bg); scroll-behavior:smooth; }
-body {
-  background:
-    radial-gradient(ellipse at 12% -10%,rgba(14,116,190,.20),transparent 38%),
-    radial-gradient(ellipse at 92% 8%,rgba(124,58,237,.15),transparent 34%),
-    linear-gradient(145deg,#070b17 0%,#080f1e 48%,#060914 100%);
-  color:var(--text); letter-spacing:.008em;
-}
-header {
-  background:rgba(8,14,28,.88); border-bottom:1px solid rgba(93,155,211,.2);
-  backdrop-filter:blur(18px); box-shadow:0 8px 32px rgba(0,0,0,.22);
-  padding:16px 28px;
-}
-.logo-icon {
-  width:40px;height:40px;border-radius:12px;
-  background:linear-gradient(135deg,#0284c7 0%,#2563eb 48%,#8b5cf6 100%);
-  box-shadow:0 0 28px rgba(56,189,248,.25);font-size:19px;
-}
-h1 {font-size:20px;letter-spacing:-.035em;}
-.subtitle {font-size:11px;letter-spacing:.025em;}
-main {max-width:1720px;padding:24px 28px;gap:22px;grid-template-columns:minmax(290px,350px) minmax(0,1fr);}
-.panel {
-  background:linear-gradient(155deg,rgba(17,29,52,.94),rgba(10,17,32,.97));
-  border:1px solid var(--surface-border);border-radius:15px;padding:19px;
-  box-shadow:0 18px 50px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.025);
-}
-.sidebar-header {padding-bottom:12px;border-bottom:1px solid var(--line);}
-.section {border-top:1px solid var(--line);padding-top:19px;margin-top:21px;}
-.section-title {color:#b7c9df;font-size:11px;letter-spacing:.11em;margin-bottom:15px;}
-.incident-list {gap:10px;max-height:calc(100vh - 220px);padding:2px;}
-.incident-card {
-  background:linear-gradient(120deg,rgba(22,37,63,.88),rgba(14,25,44,.92));
-  border:1px solid rgba(105,145,190,.17);border-radius:11px;padding:13px 14px;
-  transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
-}
-.incident-card:hover {transform:translateY(-2px);border-color:rgba(85,200,255,.55);box-shadow:0 8px 22px rgba(0,0,0,.2);}
-.incident-card.active {
-  border-color:rgba(85,200,255,.8);
-  background:linear-gradient(120deg,rgba(12,74,110,.48),rgba(30,41,75,.85));
-  box-shadow:0 0 0 1px rgba(85,200,255,.12),0 8px 24px rgba(14,116,190,.12);
-}
-.incident-card-title {font-size:13px;letter-spacing:.015em;}
-.pill {border-radius:999px;padding:3px 9px;font-size:9px;letter-spacing:.07em;}
-.provider-badge {
-  background:rgba(20,34,57,.8);border:1px solid var(--surface-border);
-  border-radius:999px;padding:6px 10px;color:#c7d7e9;
-}
-input,select,button {
-  border-radius:8px;border-color:rgba(112,153,197,.25);
-  background:#101c31;color:var(--text);padding:9px 12px;
-}
-input:focus,select:focus {border-color:var(--accent);box-shadow:0 0 0 3px rgba(56,189,248,.12);}
-button {transition:all .18s ease;}
-button:hover:not(:disabled) {transform:translateY(-1px);box-shadow:0 5px 16px rgba(37,99,235,.2);}
-button.btn-primary {background:linear-gradient(120deg,#0284c7,#2563eb);border-color:#269bd8;}
-button.btn-success {background:linear-gradient(120deg,#047857,#059669);border-color:#10b981;}
-button.btn-danger {background:linear-gradient(120deg,#881337,#be123c);border-color:#e11d48;}
-.metric-box,.rec-card {
-  background:linear-gradient(145deg,rgba(20,35,59,.9),rgba(13,23,41,.95));
-  border:1px solid rgba(105,145,190,.2);border-radius:11px;padding:14px;
-}
-.metric-value {font-size:20px;font-weight:750;letter-spacing:-.035em;}
-.empty {color:var(--text-muted);padding:22px 14px;text-align:center;}
-small {line-height:1.5;}
-@media(max-width:850px) {
-  main {grid-template-columns:minmax(0,1fr);padding:14px;gap:14px;}
-  header {padding:12px 15px;}
-  .panel {padding:15px;border-radius:12px;}
-  .incident-list {max-height:360px;}
-}
-@media(min-width:1500px) {main {padding-left:36px;padding-right:36px;}}
-</style>
 </head>
+
 <body>
 
 <header>
   <div class="brand">
     <div class="logo-icon">Ω</div>
     <div>
-      <h1>IncidentIQ <span class="pill" style="background:#0284c7;color:white">Command Center</span></h1>
+      <h1>IncidentIQ <span class="pill">Command Center</span></h1>
       <div class="subtitle">Hindsight Persistent Memory · Anti-Fabrication LLM (Groq) · Human-in-the-Loop</div>
       <div class="toolbar">
         <button id="switchToWorkspace" class="btn-primary" style="display:none">Switch to Workspace</button>
@@ -467,7 +41,7 @@ small {line-height:1.5;}
 
   <div class="toolbar">
     <span id="userRoleBadge" class="pill state-investigated" style="display:none"></span>
-    <input id="apiKey" type="password" autocomplete="off" placeholder="X-API-Key (e.g. alice:sre)" style="width:200px">
+    <input id="apiKey" type="password" autocomplete="off" placeholder="X-API-Key (e.g. alice:sre)">
     <button id="connect" class="btn-primary">Connect</button>
     <button id="refresh" disabled>Refresh</button>
     <button id="demoBtn" title="Ingest simulated payment pool incident">Ingest Demo</button>
@@ -509,14 +83,14 @@ small {line-height:1.5;}
     <div class="sidebar-header">
       <div>
         <strong>Memory Intelligence Dashboard</strong>
-        <span class="pill" style="background:#1e293b;color:#e2e8f0">Showing ${incidents.length} recorded incidents</span>
+        <span class="pill">Showing incidents recorded</span>
       </div>
-      <small id="memoryUpdated" style="color:#94a3b8">Not connected</small>
+      <small id="memoryUpdated" style="color:var(--text-muted)">Not connected</small>
     </div>
 
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px">
       <button id="refreshMemory" class="btn-primary">Refresh Memory Status</button>
-      <button id="toggleComparison" class="btn-secondary" style="background:#1e293b;color:#cbd5e1">Show Comparison View</button>
+      <button id="toggleComparison" class="btn-secondary">Show Comparison View</button>
     </div>
 
     <!-- Memory Metrics Grid -->
@@ -542,7 +116,7 @@ small {line-height:1.5;}
     <div class="section" style="padding-top:0">
       <div class="section-title"><span>🧠</span> Memory Operation Status</div>
       <div id="memoryStatusContent">
-        <p style="color:#94a3b8">Click "Refresh Memory Status" to view memory health.</p>
+        <p style="color:var(--text-muted)">Click "Refresh Memory Status" to view memory health.</p>
       </div>
     </div>
 
@@ -550,32 +124,31 @@ small {line-height:1.5;}
     <div class="section" style="padding-top:0">
       <div class="section-title"><span>🔍</span> Incidents with Historical Recall</div>
       <div id="incidentsWithMemory" style="display:flex;flex-direction:column;gap:8px">
-        <div style="color:#94a3b8;padding:16px;text-align:center">Loading...</div>
+        <div style="color:var(--text-muted);padding:16px;text-align:center">Loading...</div>
       </div>
     </div>
 
-    </div>
+  </section>
 
-    <!-- Memory-Against Comparison View (modal-style overlay) -->
-    <section class="panel" id="comparisonView" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;overflow:auto">
-      <div style="background:var(--surface);margin:20px;border-radius:12px;max-width:1600px;box-shadow:0 18px 50px rgba(0,0,0,0.3)">
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
-          <h3 style="margin:0;font-size:16px">Memory-Against Comparison: <span id="comparisonIncidentId"></span></h3>
-          <button id="closeComparison" class="btn-danger" style="background:var(--red-bg);color:var(--red)">✕ Close</button>
+  <!-- Memory-Against Comparison View (modal-style overlay) -->
+  <section class="panel" id="comparisonView" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.7);z-index:1000;overflow:auto">
+    <div style="background:var(--surface);margin:20px;border-radius:12px;max-width:1600px;box-shadow:0 18px 50px rgba(0,0,0,0.3)">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)">
+        <h3 style="margin:0;font-size:16px">Memory-Against Comparison: <span id="comparisonIncidentId"></span></h3>
+        <button id="closeComparison" class="btn-danger">✕ Close</button>
+      </div>
+      <div style="padding:20px">
+        <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:16px">
+          <button id="viewWithoutMemory" class="btn-secondary">Without Memory</button>
+          <button id="viewWithMemory" class="btn-secondary">With Memory</button>
+          <button id="viewDifferences" class="btn-secondary">Differences</button>
         </div>
-        <div style="padding:20px">
-          <div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:16px">
-            <button id="viewWithoutMemory" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">Without Memory</button>
-            <button id="viewWithMemory" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">With Memory</button>
-            <button id="viewDifferences" class="btn-secondary" style="background:#1e293b;color:var(--text-muted);border-radius:999px">Differences</button>
-          </div>
 
-          <div id="comparisonDetail" style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
-            <p style="color:var(--text-muted)">Select a view option to see the comparison.</p>
-          </div>
+        <div id="comparisonDetail" style="background:var(--surface-raised);border:1px solid var(--surface-border);border-radius:8px;padding:14px">
+          <p style="color:var(--text-muted)">Select a view option to see the comparison.</p>
         </div>
       </div>
-    </section>
+    </div>
   </section>
 </main>
 
@@ -633,7 +206,7 @@ async function api(path, options = {}) {
 
 function esc(str) {
   return String(str ?? '').replace(/[&<>"']/g, c => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'': '&#39;'
   }[c]));
 }
 
@@ -885,7 +458,6 @@ function renderIncidentDetail(inc) {
           `).join('')}
         </div>
       ` : ''}
-
       ${inv.dropped_hypotheses?.length ? `
         <div style="margin-top:8px;font-size:11px;color:var(--red)">
           <strong>Dropped Hypotheses (Anti-Fabrication Enforcement):</strong>
@@ -1173,7 +745,7 @@ function renderIncidentDetail(inc) {
         </div>
         <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:12px">
           <div class="metric-box" style="background:var(--surface-raised)">
-            <div class="metric-label">Evidence Newly Introduced by Memory</div>
+            <div class="metric-label">New Evidence Introduced by Memory</div>
             <div class="metric-value" style="font-size:14px;color:var(--accent)" id="newEvidenceCount">0 items</div>
             <small style="color:var(--text-muted)" id="newEvidenceList"></small>
           </div>
@@ -1690,5 +1262,6 @@ selectIncident = function(id) {
   _originalSelectIncident(id);
 };
 </script>
+
 </body>
 </html>
