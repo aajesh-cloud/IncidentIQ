@@ -1,0 +1,31 @@
+groups:
+  - name: incidentiq-availability
+    rules:
+      - alert: IncidentIQDatabaseUnavailable
+        expr: opsmemory_ready == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "IncidentIQ PostgreSQL readiness is failing"
+          description: "The backend /ready check has not reached PostgreSQL for 2 minutes."
+
+      - alert: IncidentIQProviderUnavailable
+        expr: opsmemory_provider_up == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "IncidentIQ provider {{ $labels.provider }} unavailable"
+          description: "The last /diagnostics/providers or workflow call observed {{ $labels.provider }} as unavailable (value -1 means not checked yet)."
+
+  - name: incidentiq-api-errors
+    rules:
+      - alert: IncidentIQHigh5xxRate
+        expr: sum(rate(opsmemory_http_requests_total{status=~"5.."}[5m])) / clamp_min(sum(rate(opsmemory_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "IncidentIQ API 5xx ratio above 5%"
+          description: "More than 5% of API requests returned 5xx over the last 5 minutes."

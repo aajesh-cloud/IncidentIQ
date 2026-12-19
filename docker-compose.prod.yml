@@ -1,0 +1,161 @@
+# Production overlay for IncidentIQ.
+# Usage (on the production host, with production values in ./.env):
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Differences from local development (docker-compose.yml):
+#   - Only the backend is reachable from the host, and only on loopback (127.0.0.1) for a TLS reverse proxy.
+#   - PostgreSQL and Prometheus publish no host ports; canary/gateway are never published.
+#   - Frontend assets are served from the built image (no host bind mount).
+#   - Hardened containers: non-root backend, read-only app containers, dropped capabilities,
+#     no-new-privileges, resource limits and bounded json-file logs.
+#   - Startup validation (OPSMEMORY_ENV=production) fails closed on missing/placeholder secrets or dev flags.
+#   - Hindsight is the external managed/self-hosted API configured by HINDSIGHT_BASE_URL (https only); it is not
+#     a container in this stack, so it exposes no local port. Database volumes persist across restarts.
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+    restart: always
+    stop_grace_period: 60s
+    ports: !reset []
+    command: ["postgres", "-c", "max_connections=50", "-c", "shared_buffers=128MB", "-c", "work_mem=4MB"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d opsmemory"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    networks: [appnet]
+
+  prometheus:
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    restart: always
+    ports: !reset []
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "0.50"
+          memory: 384M
+    networks: [appnet]
+
+  canary:
+    image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      CANARY_START_DEGRADED: "true"   # deliberate controlled fault target; isolated and never published
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 96M
+    networks: [appnet]
+
+  gateway:
+    image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+    restart: always
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      GATEWAY_START_DEGRADED: "true"  # deliberate controlled fault target; isolated and never published
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.25"
+          memory: 96M
+    networks: [appnet]
+
+  backend:
+    restart: always
+    stop_grace_period: 30s
+    ports: !override
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
+    volumes: !reset []
+    read_only: true
+    tmpfs:
+      - /tmp
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+      OPSMEMORY_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      FRONTEND_DIR: /app/frontend
+      # Reverse-proxy trust for request.client/scheme when a TLS proxy is in front of the backend.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      # Keep runtime secrets/config from .env; these are explicit production overrides.
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+      CANARY_BASE_URL: http://canary:8081
+      CANARY_REMEDIATION_TOKEN: ${CANARY_REMEDIATION_TOKEN:?Set CANARY_REMEDIATION_TOKEN in .env}
+      GATEWAY_BASE_URL: http://gateway:8082
+      GATEWAY_REMEDIATION_TOKEN: ${GATEWAY_REMEDIATION_TOKEN:?Set GATEWAY_REMEDIATION_TOKEN in .env}
+      PROMETHEUS_BASE_URL: http://prometheus:9090
+      OPSMEMORY_USE_ADAPTER_REGISTRY: "true"
+      OPSMEMORY_INGEST_SYNTHETIC: "false"
+      OPSMEMORY_ENABLE_DEMO_ADAPTER: "false"
+      OPSMEMORY_CORS_ORIGINS: ${OPSMEMORY_CORS_ORIGINS:-}
+      OPSMEMORY_REQUEST_TIMEOUT_S: ${OPSMEMORY_REQUEST_TIMEOUT_S:-180}
+      GROQ_TIMEOUT_S: ${GROQ_TIMEOUT_S:-20}
+      GROQ_MAX_RETRIES: ${GROQ_MAX_RETRIES:-2}
+      HINDSIGHT_TIMEOUT: ${HINDSIGHT_TIMEOUT:-20}
+      HINDSIGHT_MAX_RETRIES: ${HINDSIGHT_MAX_RETRIES:-2}
+      POSTGRES_POOL_MIN_SIZE: ${POSTGRES_POOL_MIN_SIZE:-1}
+      POSTGRES_POOL_MAX_SIZE: ${POSTGRES_POOL_MAX_SIZE:-10}
+      POSTGRES_POOL_TIMEOUT_S: ${POSTGRES_POOL_TIMEOUT_S:-10}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4).status == 200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    networks: [appnet]
+
+networks:
+  appnet:
+    driver: bridge
