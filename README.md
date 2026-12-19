@@ -1,7 +1,7 @@
 # IncidentIQ - AI-Assisted Incident Management with Hindsight Memory
 
 <div align="center">
-# OpsMemory
+# IncidentIQ
 ### AI-assisted incident response, controlled remediation, and continuous operational memory
 </div>
 
