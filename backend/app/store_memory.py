@@ -108,8 +108,11 @@ class PostgresStore:
             raise RuntimeError("psycopg[binary,pool] is required for PostgreSQL persistence") from exc
         min_size = int(os.environ.get("POSTGRES_POOL_MIN_SIZE", "1"))
         max_size = int(os.environ.get("POSTGRES_POOL_MAX_SIZE", "10"))
+        pool_timeout = float(os.environ.get("POSTGRES_POOL_TIMEOUT_S", "10"))
         if min_size < 1 or max_size < min_size:
             raise ValueError("Invalid PostgreSQL pool limits: require 1 <= min_size <= max_size")
+        if pool_timeout <= 0:
+            raise ValueError("Invalid PostgreSQL pool timeout: require > 0")
         self._pool_min_size = min_size
         self._pool_max_size = max_size
         self._pool = ConnectionPool(
@@ -117,6 +120,7 @@ class PostgresStore:
             kwargs={"row_factory": dict_row},
             min_size=min_size,
             max_size=max_size,
+            timeout=pool_timeout,
             open=True,
             name="opsmemory-postgres",
         )
@@ -135,6 +139,14 @@ class PostgresStore:
         if not self._closed:
             self._closed = True
             self._pool.close()
+
+    def ping(self, timeout: float = 2.0) -> bool:
+        """Wait for a pooled connection (bounded) and run SELECT 1; raises if PostgreSQL is unreachable."""
+        if self._closed:
+            raise RuntimeError("PostgreSQL pool is closed")
+        with self._pool.connection(timeout=max(0.1, float(timeout))) as conn:
+            conn.execute("SELECT 1").fetchone()
+        return True
 
     def pool_stats(self) -> dict[str, int]:
         """Return a snapshot of psycopg_pool counters without acquiring a connection."""

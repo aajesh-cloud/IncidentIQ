@@ -137,12 +137,16 @@ class _HindsightSyncFacade:
 
 class HindsightMemory:
     def __init__(self, base_url: str | None = None, api_key: str | None = None,
-                 bank_id: str | None = None, timeout: float = 30.0, max_retries: int = 3):
+                 bank_id: str | None = None, timeout: float | None = None, max_retries: int | None = None):
         self.base_url = (base_url or os.environ.get("HINDSIGHT_BASE_URL", "")).rstrip("/")
         if not self.base_url:
             raise HindsightError("HINDSIGHT_BASE_URL not configured")
         self.bank_id = bank_id or os.environ.get("HINDSIGHT_BANK_ID", "opsmemory")
         self.api_key = api_key or os.environ.get("HINDSIGHT_API_KEY")
+        timeout = float(os.environ.get("HINDSIGHT_TIMEOUT", "30")) if timeout is None else timeout
+        max_retries = int(os.environ.get("HINDSIGHT_MAX_RETRIES", "3")) if max_retries is None else max_retries
+        if timeout <= 0 or max_retries < 1:
+            raise HindsightError("invalid Hindsight timeout/retry configuration")
         self.timeout = timeout
         self.max_retries = max_retries
         self._client = None

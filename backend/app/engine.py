@@ -184,7 +184,30 @@ class Engine:
         ]
         if not qualifying:
             raise ValueError("Hindsight returned no qualifying verified recovery; comparison was not persisted")
+        return self._build_experiment_record(iid, actor, memory_off, memory_on)
 
+    def compare_experiment_memory(self, iid, actor):
+        """Run two live investigations comparing memory-off vs experiment-only memory-on.
+
+        Intentionally does NOT require non-synthetic incidents or verified-recovery evidence,
+        because this endpoint exists solely to demonstrate Hindsight memory augmentation
+        using synthetic experiment fixtures. Synthetic experiment evidence is clearly labelled
+        and kept separate from verified historical evidence.
+        """
+        memory_off = self.investigate(iid, use_memory=False)
+        memory_on = self.investigate(iid, use_memory=True, allow_synthetic_experiment_memory=True)
+
+        sources = memory_on.get("memory_sources") or []
+        experiment_only = [
+            source for source in sources
+            if source.get("experiment_only") is True or source.get("synthetic") is True
+        ]
+        if not experiment_only:
+            raise ValueError("Hindsight returned no experiment-only memories; comparison was not persisted")
+
+        return self._build_experiment_record(iid, actor, memory_off, memory_on, experiment=True)
+
+    def _build_experiment_record(self, iid, actor, memory_off, memory_on, experiment=False):
         off_actions = sorted({
             str(item.get("action", "")) for item in memory_off.get("recommendations", [])
             if isinstance(item, dict) and item.get("action")
@@ -193,8 +216,25 @@ class Engine:
             str(item.get("action", "")) for item in memory_on.get("recommendations", [])
             if isinstance(item, dict) and item.get("action")
         })
+        off_hypotheses = sorted({
+            h.get("cause", "") for h in memory_off.get("hypotheses", [])
+            if isinstance(h, dict)
+        })
+        on_hypotheses = sorted({
+            h.get("cause", "") for h in memory_on.get("hypotheses", [])
+            if isinstance(h, dict)
+        })
+
+        sources = memory_on.get("memory_sources") or []
+        memory_source_ids = [
+            s.get("memory_id") or s.get("document_id") or s.get("incident_id")
+            for s in sources
+            if s.get("memory_id") or s.get("document_id") or s.get("incident_id")
+        ]
+
         metadata = {
             "comparison_method": "sequential_live_groq_investigations",
+            "experiment_only": experiment,
             "memory_off_total_s": memory_off.get("total_s"),
             "memory_on_total_s": memory_on.get("total_s"),
             "memory_off_llm": memory_off.get("llm"),
@@ -202,11 +242,24 @@ class Engine:
             "memory_off_recommendation_actions": off_actions,
             "memory_on_recommendation_actions": on_actions,
             "recommendation_actions_changed": off_actions != on_actions,
-            "verified_memory_count": len(qualifying),
-            "verified_memory_incident_ids": sorted({
-                str(source.get("incident_id")) for source in qualifying
-                if source.get("incident_id")
-            }),
+            "memory_off_hypotheses": off_hypotheses,
+            "memory_on_hypotheses": on_hypotheses,
+            "hypotheses_changed": off_hypotheses != on_hypotheses,
+            "recalled_memory_count": len(sources),
+            "recalled_memory_ids": memory_source_ids,
+            "experiment_only_memory_count": len([
+                s for s in sources
+                if s.get("experiment_only") is True or s.get("synthetic") is True
+            ]) if experiment else None,
+            "evidence_classification": [
+                {
+                    "memory_id": s.get("memory_id"),
+                    "evidence_type": s.get("evidence_type"),
+                    "synthetic": s.get("synthetic"),
+                    "verified_metadata": s.get("verified_metadata"),
+                    "experiment_only": s.get("experiment_only"),
+                } for s in sources
+            ],
         }
         record = {
             "id": uuid.uuid4().hex,
@@ -225,7 +278,8 @@ class Engine:
                 {"experiment_id": record["id"], "incident_id": iid,
                  "evidence_class": record["evidence_class"],
                  "recommendation_actions_changed": metadata["recommendation_actions_changed"],
-                 "verified_memory_count": metadata["verified_memory_count"]},
+                 "recalled_memory_count": metadata["recalled_memory_count"],
+                 "experiment_only": experiment},
                 resource_id=iid,
             )
         return saved

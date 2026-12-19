@@ -193,3 +193,81 @@ class ApiAuthorizationTests(unittest.TestCase):
         self.assertEqual(status, 401, f"Expected 401 for unauthenticated ingest, got {status}")
 
 if __name__ == "__main__": unittest.main()
+
+
+class CssTests(unittest.TestCase):
+    """Static frontend asset tests — verify /css/* endpoints via FastAPI TestClient.
+
+    These tests use the FastAPI TestClient to exercise the StaticFiles mount
+    directly against the application, without requiring a running server process.
+    """
+
+    def test_css_variables_returns_200_and_content_type(self):
+        """GET /css/variables.css must return 200 with text/css content type."""
+        from fastapi.testclient import TestClient
+
+        from app.main import app, FRONTEND_DIR
+
+        client = TestClient(app)
+        resp = client.get("/css/variables.css")
+        self.assertEqual(resp.status_code, 200, f"Expected 200, got {resp.status_code}")
+        self.assertTrue(
+            resp.headers.get("content-type", "").startswith("text/css"),
+            f"Expected text/css Content-Type, got {resp.headers.get('content-type')}"
+        )
+
+    def test_css_shell_returns_200_and_content_type(self):
+        """GET /css/shell.css must return 200 with text/css content type."""
+        from fastapi.testclient import TestClient
+
+        from app.main import app, FRONTEND_DIR
+
+        client = TestClient(app)
+        resp = client.get("/css/shell.css")
+        self.assertEqual(resp.status_code, 200, f"Expected 200, got {resp.status_code}")
+        content_type = resp.headers.get("content-type", "")
+        self.assertTrue(
+            content_type.startswith("text/css"),
+            f"Expected text/css Content-Type, got {content_type}"
+        )
+
+
+class CssTests(unittest.TestCase):
+    """Static frontend asset tests — verify /css/* endpoints serve correctly."""
+
+    def _skip_if_unavailable(self):
+        import urllib.request, urllib.error
+        try:
+            urllib.request.urlopen(f"http://localhost:8000/health", timeout=3)
+        except Exception:
+            self.skipTest("Backend not reachable at http://localhost:8000 — skipping CSS tests")
+
+    def test_css_variables_returns_200_and_content_type(self):
+        """GET /css/variables.css must return 200 with text/css content type."""
+        self._skip_if_unavailable()
+        import urllib.request, urllib.error
+        req = urllib.request.Request("http://localhost:8000/css/variables.css")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200, f"Expected 200, got {resp.status}")
+                self.assertEqual(
+                    resp.headers.get("Content-Type", ""), "text/css",
+                    f"Expected text/css Content-Type, got {resp.headers.get('Content-Type')}"
+                )
+        except urllib.error.HTTPError as e:
+            self.fail(f"CSS request failed with {e.code}: {e.read().decode()[:100]}")
+
+    def test_css_shell_returns_200_and_content_type(self):
+        """GET /css/shell.css must return 200 with text/css content type."""
+        self._skip_if_unavailable()
+        import urllib.request, urllib.error
+        req = urllib.request.Request("http://localhost:8000/css/shell.css")
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                self.assertEqual(resp.status, 200, f"Expected 200, got {resp.status}")
+                self.assertEqual(
+                    resp.headers.get("Content-Type", ""), "text/css",
+                    f"Expected text/css Content-Type, got {resp.headers.get('Content-Type')}"
+                )
+        except urllib.error.HTTPError as e:
+            self.fail(f"CSS request failed with {e.code}: {e.read().decode()[:100]}")

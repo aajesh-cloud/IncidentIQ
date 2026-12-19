@@ -1,12 +1,14 @@
 """OpsMemory API. Runtime is fail-closed: PostgreSQL, Groq and Hindsight are not mocked."""
-import json, os, secrets, time, threading
+import asyncio, json, logging, os, re, secrets, time, threading, uuid
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import Counter, Gauge, Histogram, CONTENT_TYPE_LATEST, generate_latest
 from pathlib import Path
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
+from .config import cors_origins, is_production, validate_runtime_config
 from .core.recovery import RecoveryMetricsError, collect_for_services
 from .core.remediation import Adapter, AuthorizationError
 from .core.adapter_registry import AdapterRegistry, AdapterSpec
@@ -16,8 +18,39 @@ from .integrations.groq_client import GroqClient, LLMError, mask_secret
 from .integrations.hindsight_memory import HindsightMemory, HindsightError
 from .store_memory import PostgresStore
 
+def configure_logging():
+    level = getattr(logging, os.environ.get("LOG_LEVEL", "INFO").upper(), logging.INFO)
+    logger = logging.getLogger("app")
+    logger.setLevel(level)
+    if not logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+        logger.addHandler(handler)
+    logger.propagate = False
+
+
+configure_logging()
+_log = logging.getLogger("app.http")
+_error_log = logging.getLogger("app.error")
+_health_log = logging.getLogger("app.health")
+
+
+def _request_id(request: Request) -> str:
+    supplied = request.headers.get("x-request-id", "")
+    if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", supplied):
+        return supplied
+    return uuid.uuid4().hex
+
+
 @asynccontextmanager
 async def lifespan(app):
+    configure_logging()
+    # Fail closed on missing/placeholder secrets or dev-only flags in production, before serving traffic.
+    validate_runtime_config()
+    # Ensure frontend static assets exist before serving; fail fast with clear message if missing.
+    css_dir = FRONTEND_DIR / "css"
+    if not css_dir.is_dir():
+        raise RuntimeError(f"CSS directory not found: {css_dir}; install frontend assets or check FRONTEND_DIR")
     try:
         yield
     finally:
@@ -39,14 +72,52 @@ app = FastAPI(
 )
 
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Outermost middleware: security headers, CORS allowlist, request id, production docs block."""
     async def dispatch(self, request: Request, call_next):
-        response = await call_next(request)
+        request.state.request_id = _request_id(request)
+        origin = request.headers.get("origin")
+        allowed_origin = origin if origin and origin in cors_origins() else None
+        production_docs = {"/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"}
+        if is_production() and request.url.path in production_docs:
+            response = JSONResponse({"detail": "Not Found"}, status_code=404)
+        elif allowed_origin and request.method == "OPTIONS" and request.headers.get("access-control-request-method"):
+            response = Response(status_code=204)
+        else:
+            response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'"
+        response.headers["X-Request-ID"] = request.state.request_id
+        if request.url.scheme == "https":
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        if allowed_origin:
+            response.headers["Access-Control-Allow-Origin"] = allowed_origin
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type, X-API-Key, X-Request-ID"
+            response.headers["Access-Control-Max-Age"] = "600"
+            vary = response.headers.get("Vary")
+            response.headers["Vary"] = f"{vary}, Origin" if vary else "Origin"
         if request.url.path != "/metrics": response.headers["Cache-Control"] = "no-store"
         return response
+
+
+class RequestTimeoutMiddleware(BaseHTTPMiddleware):
+    """Bound request handling time when OPSMEMORY_REQUEST_TIMEOUT_S is set (0/unset disables)."""
+    async def dispatch(self, request: Request, call_next):
+        try:
+            timeout = float(os.environ.get("OPSMEMORY_REQUEST_TIMEOUT_S", "0") or 0)
+        except ValueError:
+            timeout = 0.0
+        if timeout <= 0:
+            return await call_next(request)
+        try:
+            return await asyncio.wait_for(call_next(request), timeout=timeout)
+        except asyncio.TimeoutError:
+            _error_log.warning("request_timeout path=%s timeout_s=%s request_id=%s", request.url.path, timeout, getattr(request.state, "request_id", "-"))
+            return JSONResponse({"detail": "request timed out"}, status_code=504)
+
 
 _rl = RateLimiter(int(os.environ.get("OPSMEMORY_RATE_LIMIT_PER_MIN", "240")))
 _auth_fail = RateLimiter(int(os.environ.get("OPSMEMORY_AUTH_FAIL_LIMIT_PER_MIN", "10")))
@@ -60,8 +131,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             return JSONResponse({"detail": "rate limit exceeded"}, status_code=429, headers={"Retry-After": "60"})
         return await call_next(request)
 
-app.add_middleware(SecurityHeadersMiddleware)
+# Added before the @app.middleware decorators so those decorators stay outside the limiter;
+# SecurityHeadersMiddleware is registered last (after the decorators) to make it the outermost layer.
 app.add_middleware(RateLimitMiddleware)
+app.add_middleware(RequestTimeoutMiddleware)
 
 HTTP_REQUESTS = Counter(
     "opsmemory_http_requests_total",
@@ -107,6 +180,14 @@ WORKFLOW_DURATION = Histogram(
     "OpsMemory workflow operation duration in seconds",
     ["operation"],
 )
+READY_GAUGE = Gauge("opsmemory_ready", "1 when the last /ready check reached PostgreSQL, else 0")
+PROVIDER_UP = Gauge(
+    "opsmemory_provider_up",
+    "Last observed provider availability (1=available, 0=unavailable, -1=not checked yet)",
+    ["provider"],
+)
+for _provider in ("postgres", "groq", "hindsight"):
+    PROVIDER_UP.labels(_provider).set(-1)
 
 def _workflow_call(operation, function, *args, **kwargs):
     started = time.perf_counter()
@@ -157,6 +238,23 @@ async def collect_http_metrics(request, call_next):
         HTTP_REQUEST_DURATION.labels(request.method, route).observe(elapsed)
         if int(status) >= 400:
             HTTP_ERRORS.labels(request.method, route, status).inc()
+        if request.url.path != "/metrics":
+            _log.info("http_request method=%s path=%s status=%s duration_ms=%.1f client=%s request_id=%s",
+                      request.method, request.url.path, status, elapsed * 1000,
+                      request.client.host if request.client else "unknown",
+                      getattr(request.state, "request_id", "-"))
+
+
+# Registered after the decorators above so it is the outermost middleware (headers on every response).
+app.add_middleware(SecurityHeadersMiddleware)
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", "-")
+    _error_log.error("unhandled_exception path=%s request_id=%s error=%s", request.url.path, request_id, type(exc).__name__,
+                     exc_info=(type(exc), exc, exc.__traceback__))
+    return JSONResponse({"detail": "internal server error"}, status_code=500)
 
 def _refresh_pool_metrics():
     # Never create the application store during a Prometheus scrape.
@@ -452,6 +550,8 @@ def dashboard():
     if not page.is_file(): raise HTTPException(404, "dashboard assets are not installed")
     return FileResponse(page)
 
+app.mount("/css", StaticFiles(directory=FRONTEND_DIR / "css"), name="css")
+
 @app.get("/health")
 def health(): return {"status": "alive"}
 
@@ -459,11 +559,17 @@ def health(): return {"status": "alive"}
 def ready():
     try:
         store = get_store()
-        return {"status": "database_ready", "postgres": "connected", "groq_configuration": "present" if os.environ.get("GROQ_API_KEY") else "missing",
-                "hindsight_configuration": "present" if os.environ.get("HINDSIGHT_BASE_URL") else "missing",
-                "note": "Provider configuration is reported, not live-connectivity verified."}
+        store.ping(timeout=2.0)
     except Exception as exc:
+        READY_GAUGE.set(0)
+        PROVIDER_UP.labels("postgres").set(0)
+        _health_log.warning("readiness_failed error=%s", type(exc).__name__)
         raise HTTPException(503, f"not ready: {type(exc).__name__}")
+    READY_GAUGE.set(1)
+    PROVIDER_UP.labels("postgres").set(1)
+    return {"status": "database_ready", "postgres": "connected", "groq_configuration": "present" if os.environ.get("GROQ_API_KEY") else "missing",
+            "hindsight_configuration": "present" if os.environ.get("HINDSIGHT_BASE_URL") else "missing",
+            "note": "Provider configuration is reported, not live-connectivity verified."}
 
 @app.get("/me")
 def me(u=Depends(auth)): return {"name": u[0], "role": u[1]}
@@ -505,7 +611,8 @@ def memory_stats(u=Depends(require_operator), e: Engine = Depends(engine)):
             "postmortems": postmortems
         }
     except Exception as exc:
-        return {"total_incidents": 0, "recent_operations": 0, "postmortems": 0, "error": str(exc)}
+        _health_log.warning("memory_stats_failed error=%s", type(exc).__name__)
+        return {"total_incidents": 0, "recent_operations": 0, "postmortems": 0, "error": type(exc).__name__}
 
 @app.get("/diagnostics/providers")
 async def diagnostics_providers(u=Depends(require_operator)):
@@ -514,9 +621,10 @@ async def diagnostics_providers(u=Depends(require_operator)):
     db_err = None
     try:
         store = get_store()
+        store.ping(timeout=2.0)
     except Exception as exc:
         db_status = "error"
-        db_err = f"{type(exc).__name__}: {exc}"
+        db_err = type(exc).__name__
 
     groq_api_key = os.environ.get("GROQ_API_KEY")
     groq_model = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
@@ -524,7 +632,7 @@ async def diagnostics_providers(u=Depends(require_operator)):
         try:
             groq_diag = GroqClient(api_key=groq_api_key, model=groq_model).check_connection()
         except Exception as exc:
-            groq_diag = {"configured": True, "connected": False, "model": groq_model, "error": f"{type(exc).__name__}: {exc}"}
+            groq_diag = {"configured": True, "connected": False, "model": groq_model, "error": type(exc).__name__}
     else:
         groq_diag = {"configured": False, "connected": False, "model": groq_model, "note": "GROQ_API_KEY is not set in .env"}
 
@@ -535,12 +643,16 @@ async def diagnostics_providers(u=Depends(require_operator)):
         try:
             h_diag = await h_client.acheck_connection()
         except Exception as exc:
-            h_diag = {"configured": True, "connected": False, "bank_id": h_bank, "error": f"{type(exc).__name__}: {exc}"}
+            h_diag = {"configured": True, "connected": False, "bank_id": h_bank, "error": type(exc).__name__}
         finally:
             await h_client.aclose()
     else:
         h_diag = {"configured": False, "connected": False, "bank_id": h_bank, "note": "HINDSIGHT_BASE_URL is not set in .env"}
 
+    PROVIDER_UP.labels("postgres").set(1 if db_status == "connected" else 0)
+    PROVIDER_UP.labels("groq").set(1 if groq_diag.get("connected") else 0)
+    PROVIDER_UP.labels("hindsight").set(1 if h_diag.get("connected") else 0)
+    READY_GAUGE.set(1 if db_status == "connected" else 0)
     prom_configured = bool(os.environ.get("PROMETHEUS_BASE_URL") and os.environ.get("RECOVERY_BINDINGS_JSON", "").strip())
 
     return {
@@ -584,10 +696,12 @@ def get_incident(iid: str, u=Depends(auth), e: Engine = Depends(engine)):
     except KeyError: raise HTTPException(404, "incident not found")
 
 @app.post("/incidents/{iid}/investigate")
-def investigate(iid: str, use_memory: bool = True, u=Depends(require_operator), e: Engine = Depends(engine)):
-    try: return _workflow_call("investigation", e.investigate, iid, use_memory)
+def investigate(iid: str, use_memory: bool = True, allow_synthetic_experiment_memory: bool = False, u=Depends(require_operator), e: Engine = Depends(engine)):
+    try: return _workflow_call("investigation", e.investigate, iid, use_memory, allow_synthetic_experiment_memory)
     except KeyError: raise HTTPException(404, "incident not found")
-    except LLMError as exc: raise HTTPException(502, f"LLM provider error: {exc}")
+    except LLMError as exc:
+        PROVIDER_UP.labels("groq").set(0)
+        raise HTTPException(502, f"LLM provider error: {exc}")
 
 @app.get("/incidents/{iid}/dna")
 def incident_dna(iid: str, max_results: int = 10, use_memory: bool = True, u=Depends(require_operator), e: Engine = Depends(engine)):
@@ -600,7 +714,7 @@ def incident_dna(iid: str, max_results: int = 10, use_memory: bool = True, u=Dep
     - Root cause families
     """
     try:
-        return _workflow_call("dna_similarity", e.find_similar_incidents, iid, max_results, use_memory)
+        return _workflow_call("dna_similarity", e.find_similar_incidents, iid, max(1, min(int(max_results), 50)), use_memory)
     except KeyError: raise HTTPException(404, "incident not found")
     except ValueError as exc: raise HTTPException(400, str(exc))
 
@@ -614,8 +728,26 @@ def compare_memory(iid: str, u=Depends(require_operator), e: Engine = Depends(en
     except ValueError as exc:
         raise HTTPException(409, str(exc))
     except LLMError as exc:
+        PROVIDER_UP.labels("groq").set(0)
         raise HTTPException(502, f"LLM provider error: {exc}")
     except HindsightError as exc:
+        PROVIDER_UP.labels("hindsight").set(0)
+        raise HTTPException(503, f"Hindsight provider error: {exc}")
+
+
+@app.post("/incidents/{iid}/compare-experiment-memory")
+def compare_experiment_memory(iid: str, u=Depends(require_operator), e: Engine = Depends(engine)):
+    try:
+        return _workflow_call("experiment_memory_comparison", e.compare_experiment_memory, iid, u[0])
+    except KeyError:
+        raise HTTPException(404, "incident not found")
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    except LLMError as exc:
+        PROVIDER_UP.labels("groq").set(0)
+        raise HTTPException(502, f"LLM provider error: {exc}")
+    except HindsightError as exc:
+        PROVIDER_UP.labels("hindsight").set(0)
         raise HTTPException(503, f"Hindsight provider error: {exc}")
 
 @app.get("/incidents/{iid}/experiments")

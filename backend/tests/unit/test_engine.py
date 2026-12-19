@@ -106,5 +106,33 @@ class Safety(unittest.TestCase):
         self.assertFalse(sanitize_untrusted("connection pool utilization 96%")[1])
 
 
+class ExperimentWorkflowTests(unittest.TestCase):
+    def test_compare_experiment_memory(self):
+        shared = []
+        from app.core.events import ingest
+        from app.core.correlation import correlate
+        class ExperimentMemory(FakeMemory):
+            def recall_similar(self, q):
+                return [Memory("fixture text", metadata={"evidence_type": "synthetic_experiment_fixture", "verified": "false", "experiment_only": "true"})]
+
+        def custom_answer(action, ids):
+            return {"summary": "s", "unknowns": [], "next_actions": [],
+                    "hypotheses": [{"cause": "pool exhaustion", "confidence": 0.7, "supporting_event_ids": ids,
+                                    "contradicting_event_ids": []}],
+                    "recommendations": [{"action": action, "priority": "high", "reason": "r", "risk": "k",
+                                         "verification": "v", "historical_memory_index": 0}]}
+
+        evs, _ = ingest([{**event, "synthetic": False, "environment": "hackathon-test"} for event in DEMO["events"]], set())
+        candidate = correlate(evs, DEMO["dependencies"])[0]
+        ev_ids = [e.event_id for e in candidate.events]
+
+        eng, _ = make(ExperimentMemory(shared), None, [ok(custom_answer("action-off", ev_ids[:2])), ok(custom_answer("action-on", ev_ids[:2]))])
+        iid = eng.ingest([{**event, "synthetic": False, "environment": "hackathon-test"} for event in DEMO["events"]])[0][0]
+
+        record = eng.compare_experiment_memory(iid, "ann")
+        self.assertTrue(record["metadata"]["experiment_only"])
+        self.assertGreater(record["metadata"]["experiment_only_memory_count"], 0)
+        self.assertNotEqual(record["metadata"]["memory_off_recommendation_actions"], record["metadata"]["memory_on_recommendation_actions"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -65,13 +65,17 @@ def mask_secret(secret: str | None) -> str:
 
 class GroqClient:
     def __init__(self, api_key: str | None = None, model: str | None = None,
-                 url: str | None = None, timeout: float = 30.0,
-                 max_retries: int = 3, backoff: float = 0.5):
+                 url: str | None = None, timeout: float | None = None,
+                 max_retries: int | None = None, backoff: float = 0.5):
         self.api_key = api_key or os.environ.get("GROQ_API_KEY")
         if not self.api_key:
             raise LLMError("GROQ_API_KEY not configured")
         self.model = model or os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
         self.url = url or os.environ.get("GROQ_API_URL", DEFAULT_URL)
+        timeout = float(os.environ.get("GROQ_TIMEOUT_S", "30")) if timeout is None else timeout
+        max_retries = int(os.environ.get("GROQ_MAX_RETRIES", "3")) if max_retries is None else max_retries
+        if timeout <= 0 or max_retries < 0:
+            raise LLMError("invalid Groq timeout/retry configuration")
         self.timeout = timeout
         self.max_retries = max_retries
         self.backoff = backoff
